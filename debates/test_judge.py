@@ -113,7 +113,7 @@ class JudgeEvaluationTests(TestCase):
     def test_blind_false_discloses_participant_labels(self, client):
         payload = self._judge_payload(("Secret Model A", "Secret Model B"))
         client.return_value.create_chat_completion.return_value = {"content": json.dumps(payload), "usage": {}}
-        run_judge(self.debate, self.model_a, blind=False)
+        run_judge(self.debate, self.judge_model, blind=False)
         prompt = client.return_value.create_chat_completion.call_args.args[1]
         self.assertIn("Secret Model A", prompt)
 
@@ -123,7 +123,7 @@ class JudgeEvaluationTests(TestCase):
         for score in payload["scores"]:
             score["transcript_refs"] = ["invented:999"]
         client.return_value.create_chat_completion.return_value = {"content": json.dumps(payload), "usage": {}}
-        evaluation = run_judge(self.debate, self.model_a, blind=True)
+        evaluation = run_judge(self.debate, self.judge_model, blind=True)
         self.assertEqual(evaluation.status, "failed")
         self.assertFalse(FinalDecision.objects.filter(evaluation=evaluation).exists())
 
