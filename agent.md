@@ -687,3 +687,7 @@ The `phase-3/structured-debate-engine` branch adds model-assisted claim and argu
 
 ### Current Phase 4 implementation note
 The `phase-4/verification-and-judge` branch adds user-audited evidence records, claim-level evidence aggregation, a separate non-participant OpenCode Judge, configurable weighted scoring for each position, blind randomized labels, validated transcript citations, all four decision outcomes, and a final synthesis with objections, uncertainty, unresolved questions, and a minority report. The application does not browse or independently verify sources: manually checked status records the local operator's assessment. Tests are included but have not been run in the owner's Windows environment. Keep this branch isolated; do not merge it into Phase 3, Phase 2, or main without explicit owner approval.
+
+
+### Current Phase 5 implementation note
+The `phase-5/dashboard-and-exports` branch adds dynamic dashboard counts and recent runs, searchable debate history, evidence explorer, Judge Room, analytics, a JSON progress endpoint with client polling, and Markdown/JSON exports. Analytics counts only numeric usage fields supplied by the provider and does not invent monetary costs. Exports preserve status/errors and include evidence-verification caveats. Tests are included but have not been run in the owner's Windows environment. Keep this branch isolated; do not merge it into Phase 4, Phase 3, Phase 2, or main without explicit owner approval.
