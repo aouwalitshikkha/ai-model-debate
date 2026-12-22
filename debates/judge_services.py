@@ -3,6 +3,7 @@ import logging
 import re
 import time
 import random
+from urllib.parse import urlsplit
 from django.utils import timezone
 from integrations.opencode.client import OpenCodeClient
 from integrations.opencode.exceptions import OpenCodeError
@@ -68,6 +69,10 @@ def _refresh_claim_status(claim):
 def add_evidence(claim, title, source_url="", excerpt="", verification_status="unverified", manually_checked=False):
     if verification_status not in VALID_VERIFICATION:
         raise ValueError("Choose a valid evidence status.")
+    if source_url:
+        parsed_url = urlsplit(source_url)
+        if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+            raise ValueError("Evidence URLs must use HTTP or HTTPS.")
     if verification_status != "unverified" and not manually_checked:
         raise ValueError("Mark the source as manually checked before assigning a verification status.")
     evidence = DebateEvidence.objects.create(
