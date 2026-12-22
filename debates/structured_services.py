@@ -28,7 +28,7 @@ def _context_for(round_obj):
 def _run_turn(turn_id, question, context, stage):
     close_old_connections()
     turn = DebateTurn.objects.select_related("participant__model").get(pk=turn_id)
-    prompt = (f"You are participating in a structured multi-model debate.\n\nOriginal question:\n{question}\n\nStage: {stage}.\n\nPrevious contributions from other participants:\n{context or 'No prior contributions available.'}\n\nRespond to the strongest relevant arguments. Be specific, identify unsupported assumptions, and explain your reasoning. Do not impersonate another model. Keep your response under 900 words.")
+    prompt = (f"You are participating in a structured multi-model debate.\n\nOriginal question:\n{question}\n\nStage: {stage}.\n\nPrevious contributions from the debate participants:\n{context or 'No prior contributions available.'}\n\nRespond to the strongest relevant arguments. Be specific, identify unsupported assumptions, and explain your reasoning. Do not impersonate another model. Keep your response under 900 words.")
     started = time.monotonic()
     try:
         result = OpenCodeClient().create_chat_completion(turn.participant.model.model_id, prompt, max_tokens=1400)
@@ -47,8 +47,11 @@ def _execute(run_id):
     close_old_connections()
     try:
         run = StructuredDebateRun.objects.select_related("debate").get(pk=run_id)
-        run.status, run.started_at = "running", timezone.now()
-        run.save(update_fields=["status", "started_at"])
+        started_at = timezone.now()
+        claimed = StructuredDebateRun.objects.filter(pk=run_id, status="queued").update(status="running", started_at=started_at)
+        if not claimed:
+            return
+        run.refresh_from_db()
         participants = list(run.debate.participants.filter(status="completed").select_related("model"))
         for number, (stage, label) in enumerate(STAGES, start=1):
             run.refresh_from_db()
