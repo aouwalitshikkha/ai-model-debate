@@ -69,25 +69,26 @@ python manage.py createsuperuser
 
 Health check: http://127.0.0.1:8000/health/
 
-## Phase 0 scope
+## Implemented so far
 
-Included:
+**Phase 0 foundation**
 - Django project and settings
 - SQLite database configuration
 - Environment-based local settings
-- Initial dashboard UI
-- Health endpoint
-- Basic automated tests
+- Initial dashboard and health endpoint
 - Windows setup and startup scripts
 
-Not included yet:
-- OpenCode AI API integration
-- Model discovery
-- Debate orchestration
-- Agent roles, Judge, evidence verification
-- Debate persistence models and history
+**Phase 1 connectivity**
+- Server-side OpenCode API credential loading
+- Dynamic chat-model discovery and SQLite registry
+- Model manager dashboard
+- Explicit single-model test prompt
+- Response text, available usage metadata, and latency persistence
+- Mocked integration tests and troubleshooting documentation
 
-Follow `agent.md` for product requirements, implementation phases, and coding-agent instructions. Implement Phase 1 only after Phase 0 has been reviewed and accepted.
+Not implemented yet: multi-model parallel execution, debate rounds, Judge, evidence verification, and final synthesis.
+
+Follow `agent.md` for the complete product requirements and development phases.
 
 ## Phase 1 — OpenCode connectivity
 
