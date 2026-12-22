@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Local multi-model AI debate workspace.">
+  <title>DebateCore — Dashboard</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'dashboard/css/app.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'dashboard:home' %}">
+        <span class="brand-mark">D</span>
+        <span>DebateCore</span>
+      </a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <a class="nav-link active" href="{% url 'dashboard:home' %}">Overview</a>
+      <a class="nav-link disabled" href="#" aria-disabled="true">Debate history <small>Coming soon</small></a>
+      <div class="sidebar-label second-label">CONFIGURATION</div>
+      <a class="nav-link disabled" href="#" aria-disabled="true">Model manager <small>Phase 1</small></a>
+      <a class="nav-link disabled" href="#" aria-disabled="true">Settings <small>Coming soon</small></a>
+      <div class="sidebar-footer">
+        <span class="status-dot"></span>
+        Local workspace
+        <p>Designed to run on this computer.</p>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">PERSONAL AI WORKSPACE</p>
+          <h1>Overview</h1>
+        </div>
+        <span class="local-badge">● LOCAL ONLY</span>
+      </header>
+
+      <section class="welcome">
+        <div>
+          <p class="eyebrow light">WELCOME TO DEBATECORE</p>
+          <h2>Better decisions through structured debate.</h2>
+          <p>Bring multiple AI models into one structured discussion. Compare reasoning, challenge assumptions, and preserve disagreement.</p>
+          <button class="primary-button" type="button" disabled title="Available after Phase 1">＋ Create a debate <span>Phase 1</span></button>
+        </div>
+        <div class="welcome-orbit" aria-hidden="true">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="orbit-core">D</div><i class="node node-a"></i><i class="node node-b"></i><i class="node node-c"></i>
+        </div>
+      </section>
+
+      <section class="stats-grid" aria-label="Workspace summary">
+        <article class="stat-card"><span class="stat-label">TOTAL DEBATES</span><strong>0</strong><small>No debates yet</small></article>
+        <article class="stat-card"><span class="stat-label">AVAILABLE MODELS</span><strong>—</strong><small>Connect in Phase 1</small></article>
+        <article class="stat-card"><span class="stat-label">API USAGE</span><strong>0</strong><small>No API calls made</small></article>
+        <article class="stat-card"><span class="stat-label">WORKSPACE STATUS</span><strong class="ready">Ready</strong><small>Foundation initialized</small></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">GETTING STARTED</p><h3>Development roadmap</h3></div><span class="phase-tag">PHASE 0 / 6</span></div>
+          <div class="roadmap-item done"><span class="step-check">✓</span><div><strong>Project foundation</strong><p>Django, SQLite, local dashboard, and Windows setup.</p></div><span class="item-status">CURRENT</span></div>
+          <div class="roadmap-item"><span class="step-number">1</span><div><strong>OpenCode AI connection</strong><p>Discover available models and test one model request.</p></div><span class="item-status muted">NEXT</span></div>
+          <div class="roadmap-item"><span class="step-number">2</span><div><strong>Independent model responses</strong><p>Run selected models concurrently and save their responses.</p></div></div>
+          <div class="roadmap-item"><span class="step-number">3</span><div><strong>Debate, Judge, and synthesis</strong><p>Cross-examination, rebuttal, verification, and final report.</p></div></div>
+        </article>
+        <article class="panel provider-panel">
+          <p class="eyebrow">AI PROVIDER</p>
+          <h3>OpenCode AI</h3>
+          <p class="provider-copy">OpenCode AI is the only supported model provider for this project.</p>
+          <div class="provider-status"><span class="status-dot idle"></span><span>Not connected yet</span></div>
+          <div class="provider-note">Connection setup is scheduled for Phase 1. No API request has been made.</div>
+        </article>
+      </section>
+      <footer>DebateCore · Local development build · Phase 0</footer>
+    </main>
+  </div>
+</body>
+</html>
