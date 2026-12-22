@@ -1,24 +1,47 @@
 # Phase 3 — Structured debate engine
 
-Phase 3 extends a completed Phase 2 independent run into three ordered model-to-model rounds:
+Phase 3 extends a completed Phase 2 independent run into a persisted, multi-stage debate. A minimum of two successful Phase 2 participants is required.
 
-1. Cross-examination: each model responds to the opening responses from all successful participants.
-2. Rebuttal: each model responds to the preceding round contributions.
-3. Final position: each model states its refined conclusion after considering the prior rounds.
+## Configurable stages
 
-Every turn is stored separately with status, latency, usage metadata, and a bounded error message. A failed turn does not discard other models contributions. Each stage uses the Phase 2 concurrency setting, capped at five. The original question remains in every prompt.
+When starting the structured debate, choose 1–3 cross-examination rounds and 1–3 rebuttal rounds. A final-position round always follows. The sequence is persisted as numbered `DebateRound` records.
 
-## Start
+1. **Claim and argument extraction:** each successful opening response is separately analyzed into atomic claims and arguments. Claims and arguments retain a relationship to their original response. The raw extraction response and parser status are stored. Invalid extraction is marked failed; the application does not invent replacement claims.
+2. **Cross-examination:** each participant sees opposing participants' extracted claims and arguments and is asked to challenge specific database-backed claim or argument IDs. Critiques store category, explanation, impact, requested correction, severity, source turn and target reference.
+3. **Rebuttal:** participants directed to by a critique classify it as `accepted`, `partially_accepted`, `rejected`, or `needs_evidence`. A changed position is stored as a new revision; earlier revisions remain available.
+4. **Final position:** each participant states a refined conclusion, identifies changes and unresolved disagreements, and describes what evidence could change their view.
 
-Complete a Phase 2 run with at least two successful model responses. On its result page, use Start structured debate. The run is persisted in SQLite and the page shows stage-by-stage transcripts. Cancellation prevents subsequent stages from starting, but requests already sent to OpenCode cannot be forcibly interrupted.
+Duplicate critiques are filtered using a stable fingerprint. Prompts also instruct models to avoid repeated, irrelevant, or already answered challenges. Model output is untrusted: JSON is parsed and target IDs are checked against the current debate before records are saved. Invalid structured output remains visible in the raw turn transcript but is not treated as validated data.
 
-## Test
+## Start and test
 
-Run python manage.py migrate, python manage.py check, and python manage.py test debates opencode. Tests should mock provider requests. No live requests should be made by automated tests.
+Finish a Phase 2 independent run with at least two successful model responses. Open its result page, choose the number of cross-examination and rebuttal rounds, then select **Start structured debate**.
 
-## Limitations
+Run on Windows PowerShell:
 
-- No judge, fact-checker, evidence verification, scoring, or final AI synthesis; those are later phases.
+```powershell
+python manage.py migrate
+python manage.py check
+python manage.py test debates opencode
+```
+
+Automated tests mock provider calls. Do not run a live API smoke test unless you explicitly choose to do so; real calls may incur charges.
+
+## Persistence
+
+- `StructuredDebateRun`: lifecycle and configured round counts.
+- `DebateRound` and `DebateTurn`: ordered stage transcript, per-model status, usage and latency.
+- `DebateExtraction`: raw extraction output, schema version and parse status.
+- `DebateClaim` and `DebateArgument`: normalized items linked to original model responses.
+- `DebateCritique`: validated target references and critique metadata.
+- `DebateRebuttal` and `DebateRevision`: response classification and immutable position versions.
+
+## Limitations and safety
+
+- Claim extraction is model-assisted, not independent fact verification. Extracted claims remain unverified.
+- The phase does not include an external evidence checker, Judge, scoring, or final synthesis; those are later phases.
+- Exact duplicate filtering is deterministic; semantic duplication avoidance still depends partly on model instructions.
 - Execution uses in-process daemon threads. A Django process restart can interrupt work; durable job recovery is deferred.
-- Context is capped to the most recent 12,000 characters and each previous contribution is truncated to 2,500 characters.
-- Live model access, token limits, and billing depend on OpenCode account and model availability.
+- Cancellation is checked between stages. Requests already sent to OpenCode may finish.
+- Each model call depends on OpenCode account access, model compatibility, limits, and billing. Extraction adds one additional model request per successful opening response.
+- Runtime tests and live provider compatibility have not yet been confirmed on the owner's Windows machine.
