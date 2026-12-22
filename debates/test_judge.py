@@ -36,6 +36,10 @@ class EvidenceTests(TestCase):
         with self.assertRaises(ValueError):
             add_evidence(self.claim, "Source", verification_status="supports", manually_checked=False)
 
+    def test_rejects_non_http_evidence_urls(self):
+        with self.assertRaises(ValueError):
+            add_evidence(self.claim, "Unsafe", "javascript:alert(1)")
+
     def test_manually_reviewed_evidence_updates_claim_status(self):
         evidence = add_evidence(self.claim, "Checked source", "https://example.com", "Excerpt", "supports", True)
         self.claim.refresh_from_db()
