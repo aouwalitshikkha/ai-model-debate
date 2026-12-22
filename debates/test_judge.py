@@ -133,7 +133,7 @@ class JudgeEvaluationTests(TestCase):
             client.return_value.create_chat_completion.return_value = {
                 "content": json.dumps(self._judge_payload(outcome=outcome)), "usage": {},
             }
-            evaluation = run_judge(self.debate, self.model_a, blind=True)
+            evaluation = run_judge(self.debate, self.judge_model, blind=True)
             self.assertEqual(evaluation.status, "completed")
             self.assertEqual(evaluation.decision.outcome, outcome)
 
