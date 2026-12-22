@@ -39,7 +39,7 @@ The focused hardening tests can also be run with:
 python manage.py test dashboard.test_security debates.test_phase6 debates.test_prompt_security opencode.test_client_hardening
 ```
 
-A Windows GitHub Actions workflow (`.github/workflows/phase6-windows.yml`) now runs the clean setup, complete mocked test suite, Django checks, and migration consistency check on Phase 6 branch pushes and pull requests. Check the branch's Actions/status results before accepting the phase. A live OpenCode smoke test remains manual and may incur provider usage charges.
+A Windows GitHub Actions workflow (`.github/workflows/phase6-windows.yml`) now runs the clean setup, localhost health-check startup, complete mocked test suite, Django checks, and migration consistency check on Phase 6 branch pushes and pull requests. Check the branch's Actions/status results before accepting the phase. A live OpenCode smoke test remains manual and may incur provider usage charges.
 
 ## Database backup
 
