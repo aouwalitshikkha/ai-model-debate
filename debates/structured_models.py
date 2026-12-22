@@ -38,6 +38,8 @@ class DebateTurn(models.Model):
         constraints = [models.UniqueConstraint(fields=["round", "participant"], name="unique_turn_per_round_participant")]
 
 class DebateClaim(models.Model):
+    VERIFICATION_CHOICES = [("unverified", "Unverified"), ("supports", "Supported by reviewed evidence"), ("contradicts", "Contradicted by reviewed evidence"), ("insufficient", "Insufficient evidence")]
+    verification_status = models.CharField(max_length=20, choices=VERIFICATION_CHOICES, default="unverified", db_index=True)
     response = models.ForeignKey(ModelResponse, on_delete=models.CASCADE, related_name="structured_claims")
     claim_key = models.CharField(max_length=40)
     text = models.TextField()
