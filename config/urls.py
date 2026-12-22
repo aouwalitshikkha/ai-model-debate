@@ -6,4 +6,5 @@ urlpatterns = [
     path("", include("dashboard.urls")),
     path("", include("opencode.urls")),
     path("", include("debates.urls")),
+    path("", include("demos.urls")),
 ]
