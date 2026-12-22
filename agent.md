@@ -6,7 +6,7 @@ Build DebateCore, a standalone browser-based multi-model AI debate and decision-
 
 The user submits a question or problem. The application sends it independently to multiple selected models available through OpenCode AI, orchestrates structured debate rounds, evaluates claims and reasoning, and produces an evidence-aware final report.
 
-The repository contains the Phase 0 Django foundation and Phase 1 OpenCode connectivity. Phase 2 multi-model independent execution is implemented on `phase-2/multi-model-execution`. Phase 3 structured debate rounds are implemented on `phase-3/structured-debate-engine`; runtime tests and owner approval remain pending. Build incrementally; do not attempt to generate the entire application in one pass.
+The repository contains the Phase 0 Django foundation and Phase 1 OpenCode connectivity. Phase 2 multi-model independent execution is implemented on `phase-2/multi-model-execution`. Phase 3 structured debate rounds, claim/argument extraction, targeted critiques, configurable rebuttals, and participant revisions are implemented on `phase-3/structured-debate-engine`; runtime tests and owner approval remain pending. Build incrementally; do not attempt to generate the entire application in one pass.
 
 ## 2. Fixed Product Decisions
 
@@ -330,12 +330,12 @@ Acceptance:
 
 ### Phase 3 — Structured Debate Engine
 Tasks:
-- [ ] Implement debate stages and state transitions.
-- [ ] Add claim and argument extraction.
-- [ ] Implement cross-examination and rebuttal prompts.
-- [ ] Support configurable rounds.
-- [ ] Reduce duplicate, irrelevant, or already answered challenges.
-- [ ] Persist the full transcript and participant revisions.
+- [x] Implement persisted debate stages and per-turn state tracking.
+- [x] Add model-assisted claim and argument extraction with raw-output/error persistence.
+- [x] Implement target-specific cross-examination and rebuttal prompts.
+- [x] Support configurable cross-examination and rebuttal rounds (1–3 each).
+- [x] Add exact duplicate filtering and prompt-level duplicate/irrelevance avoidance.
+- [x] Persist round transcripts, critique targets, rebuttal classifications, and position revisions.
 
 Acceptance:
 - A debate completes multiple rounds.
@@ -680,4 +680,4 @@ These detailed requirements are implemented incrementally by phase; do not skip 
 
 
 ### Current Phase 3 implementation note
-The `phase-3/structured-debate-engine` branch adds a persisted structured run with cross-examination, rebuttal, and final-position rounds. It reuses completed Phase 2 participants and opening responses, stores each turn independently, and exposes start/cancel controls and transcripts on the run detail page. It does not yet implement claim extraction, a Judge, external evidence verification, or final synthesis. The Phase 3 test suite and Django checks must be run locally before approval. Keep Phase 3 isolated; do not merge it into Phase 2 or main without explicit owner approval.
+The `phase-3/structured-debate-engine` branch adds model-assisted claim and argument extraction, target-specific cross-examination, configurable rebuttal rounds, rebuttal classifications, immutable participant position revisions, and a final-position round. It stores raw extraction output and parser status, and validates critique target IDs before persistence. Extraction is not fact verification. A Judge, external evidence verification, scoring, and final synthesis remain for later phases. Automated tests and Django checks have been added but have not been run in the owner's environment. Keep Phase 3 isolated; do not merge it into Phase 2 or main without explicit owner approval.
