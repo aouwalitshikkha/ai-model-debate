@@ -47,6 +47,12 @@ class EvidenceTests(TestCase):
         self.assertEqual(evidence.provenance, "manually_checked")
         self.assertEqual(self.claim.verification_status, "supports")
 
+    def test_unverified_source_does_not_override_reviewed_support(self):
+        add_evidence(self.claim, "Reviewed source", verification_status="supports", manually_checked=True)
+        add_evidence(self.claim, "Unchecked source", verification_status="unverified", manually_checked=False)
+        self.claim.refresh_from_db()
+        self.assertEqual(self.claim.verification_status, "supports")
+
     def test_conflicting_evidence_becomes_insufficient(self):
         add_evidence(self.claim, "Supporting source", verification_status="supports", manually_checked=True)
         add_evidence(self.claim, "Contrary source", verification_status="contradicts", manually_checked=True)
