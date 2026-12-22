@@ -7,7 +7,7 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.db import connection
 
 from opencode.models import AvailableModel
-from debates.models import Debate, DebateParticipant
+from debates.models import Debate, DebateParticipant, ModelResponse
 from debates.structured_models import StructuredDebateRun, DebateRound, DebateTurn
 from debates.judge_models import JudgeEvaluation
 
@@ -43,6 +43,24 @@ class RestartRecoveryTests(TestCase):
         self.assertIn("Interrupted by application restart", round_obj.turns.filter(status="failed").first().error_message)
         self.assertEqual(evaluation.status, "failed")
         self.assertEqual(round_obj.turns.filter(status="completed").count(), 1)
+
+    def test_recovery_marks_already_completed_work_as_completed(self):
+        debate = Debate.objects.create(question="Finished before shutdown", status="running")
+        participants = [
+            DebateParticipant.objects.create(debate=debate, model=model, status="completed")
+            for model in (self.model_a, self.model_b)
+        ]
+        run = StructuredDebateRun.objects.create(debate=debate, status="running")
+        for number, stage in enumerate(("critique", "rebuttal", "final"), start=1):
+            round_obj = DebateRound.objects.create(run=run, number=number, stage=stage, status="completed")
+            for participant in participants:
+                DebateTurn.objects.create(round=round_obj, participant=participant, status="completed", content="Saved")
+        call_command("recover_interrupted_runs")
+        debate.refresh_from_db()
+        run.refresh_from_db()
+        self.assertEqual(debate.status, "completed")
+        self.assertEqual(run.status, "completed")
+        self.assertEqual(debate.error_message, "")
 
     def test_cancelled_structured_run_closes_abandoned_round(self):
         debate = Debate.objects.create(question="Cancelled structured run", status="completed")
@@ -116,3 +134,14 @@ class LocalRequestSecurityTests(TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "do-not-render-this-secret")
+
+    @override_settings(OPENCODE_API_KEY="do-not-render-this-secret")
+    def test_exports_do_not_contain_provider_secret(self):
+        model = AvailableModel.objects.create(model_id="export/model", display_name="Export Model")
+        debate = Debate.objects.create(question="Export privacy", status="completed")
+        participant = DebateParticipant.objects.create(debate=debate, model=model, status="completed")
+        ModelResponse.objects.create(participant=participant, content="A safe answer.")
+        for url in (f"/debates/{debate.pk}/export.json", f"/debates/{debate.pk}/export.md"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, "do-not-render-this-secret")
