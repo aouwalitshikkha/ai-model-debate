@@ -144,4 +144,4 @@ Phase 6 adds browser security headers, stricter production secret-key checks, Ht
 
 Keep DebateCore local-only. It has no multi-user authentication and must not be exposed to a LAN or public network. See `docs/phase-6-hardening-and-release.md` for security settings, Windows verification, backup/restore, and release gates.
 
-Run `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py test`. These checks and a clean Windows installation have not yet been executed by the development agent.
+Run `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py test`. A Windows GitHub Actions workflow runs the clean setup, complete mocked test suite, Django checks, and migration consistency check on Phase 6 branch pushes. Review its result before accepting the phase; a live provider smoke test and manual restore rehearsal remain owner tasks.
