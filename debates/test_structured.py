@@ -39,8 +39,9 @@ class StructuredDebateViewTests(TestCase):
         run = StructuredDebateRun.objects.get(debate=self.debate)
         mocked_start.assert_called_once_with(run.pk)
     def test_start_requires_two_successful_participants(self):
-        self.debate.participants.filter().first().status = "failed"
-        self.debate.participants.filter().first().save()
+        participant = self.debate.participants.first()
+        participant.status = "failed"
+        participant.save(update_fields=["status"])
         self.client.post(f"/debates/{self.debate.pk}/structured/start/")
         self.assertFalse(StructuredDebateRun.objects.filter(debate=self.debate).exists())
 
