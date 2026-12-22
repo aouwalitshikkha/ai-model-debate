@@ -203,8 +203,18 @@ def run_judge(debate, evaluator_model, rubric=None, blind=True):
         if outcome not in VALID_OUTCOMES:
             raise ValueError("Judge returned an unsupported decision outcome.")
         executive_answer = str(payload.get("executive_answer", "")).strip()
+        uncertainty = str(payload.get("uncertainty", "")).strip()
+        minority_report = str(payload.get("minority_report", "")).strip()
         if not executive_answer:
             raise ValueError("Judge did not provide an executive answer.")
+        if not uncertainty:
+            raise ValueError("Judge must explain material uncertainty and limitations.")
+        if outcome == "split_decision" and not minority_report:
+            raise ValueError("A split decision must preserve a minority report.")
+        position_totals = {
+            position: round(sum(validated[(position, dimension)]["score"] * rubric[dimension] for dimension in rubric) / 100, 2)
+            for position in positions
+        }
         with transaction.atomic():
             JudgeScore.objects.bulk_create([
                 JudgeScore(evaluation=evaluation, **item) for item in validated.values()
@@ -217,16 +227,17 @@ def run_judge(debate, evaluator_model, rubric=None, blind=True):
                 strongest_objections=payload.get("strongest_objections", []) if isinstance(payload.get("strongest_objections"), list) else [],
                 limitations=payload.get("limitations", []) if isinstance(payload.get("limitations"), list) else [],
                 unresolved_questions=payload.get("unresolved_questions", []) if isinstance(payload.get("unresolved_questions"), list) else [],
-                uncertainty=str(payload.get("uncertainty", ""))[:10000],
-                minority_report=str(payload.get("minority_report", ""))[:12000],
+                uncertainty=uncertainty[:10000],
+                minority_report=minority_report[:12000],
             )
             evaluation.latency_ms = latency_ms
             evaluation.usage = result.get("usage", {})
             evaluation.raw_output = raw_output
             evaluation.overall_explanation = str(payload.get("overall_explanation", ""))[:12000]
+            evaluation.position_totals = position_totals
             evaluation.status = "completed"
             evaluation.completed_at = timezone.now()
-            evaluation.save(update_fields=["latency_ms", "usage", "raw_output", "overall_explanation", "status", "completed_at"])
+            evaluation.save(update_fields=["latency_ms", "usage", "raw_output", "overall_explanation", "position_totals", "status", "completed_at"])
     except OpenCodeError as exc:
         evaluation.status, evaluation.error_message = "failed", str(exc)[:500]
     except Exception as exc:
