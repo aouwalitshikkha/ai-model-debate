@@ -2,7 +2,7 @@
 
 DebateCore is a local, browser-based multi-model AI debate workspace for Windows 10/11. The planned AI integration is **OpenCode AI only**.
 
-> Current status: Phase 1 connectivity implementation. Model discovery and single-model testing are available after configuring an OpenCode API key.
+> Current status: Phase 2 implementation on `phase-2/multi-model-execution`. Multi-model independent execution is implemented; runtime testing is pending.
 
 ## Requirements
 
@@ -86,7 +86,7 @@ Health check: http://127.0.0.1:8000/health/
 - Response text, available usage metadata, and latency persistence
 - Mocked integration tests and troubleshooting documentation
 
-Not implemented yet: multi-model parallel execution, debate rounds, Judge, evidence verification, and final synthesis.
+Phase 2 adds multi-model independent execution. Structured debate rounds, Judge, evidence verification, and final synthesis remain out of scope.
 
 Follow `agent.md` for the complete product requirements and development phases.
 
@@ -97,3 +97,10 @@ Add your API key to `.env` as `OPENCODE_API_KEY=...`, restart the server, and op
 See [`docs/phase-1-opencode.md`](docs/phase-1-opencode.md) for API behavior, security, and troubleshooting.
 
 Run tests with `python manage.py test`. Phase 1 includes mocked tests; a live API smoke test is deliberately manual and opt-in.
+
+
+## Phase 2 — Multi-model independent execution
+
+Open **New independent run** from the dashboard, enter one question, select 2–10 discovered models, and choose a concurrency limit from 1–5. Each selected model receives the same question without seeing other responses. Results, participant status, latency, usage metadata, and sanitized errors are saved independently in SQLite. See `docs/phase-2-multi-model-execution.md` for cancellation behavior, limitations, and tests.
+
+Run `python manage.py migrate`, then `python manage.py test debates opencode` and `python manage.py check`. These checks have not yet been executed in the development environment; run them locally before treating Phase 2 as approved.
