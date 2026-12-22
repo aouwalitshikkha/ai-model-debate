@@ -64,6 +64,7 @@ class JudgeEvaluationTests(TestCase):
     def setUp(self):
         self.model_a = AvailableModel.objects.create(model_id="judge-a", display_name="Secret Model A")
         self.model_b = AvailableModel.objects.create(model_id="judge-b", display_name="Secret Model B")
+        self.judge_model = AvailableModel.objects.create(model_id="judge-c", display_name="Independent Judge")
         self.debate = Debate.objects.create(question="Should cities restrict cars?", status="completed")
         self.participant_a = DebateParticipant.objects.create(debate=self.debate, model=self.model_a, status="completed")
         self.participant_b = DebateParticipant.objects.create(debate=self.debate, model=self.model_b, status="completed")
@@ -97,7 +98,7 @@ class JudgeEvaluationTests(TestCase):
     @patch("debates.judge_services.OpenCodeClient")
     def test_blind_judge_saves_scores_refs_and_final_decision(self, client):
         client.return_value.create_chat_completion.return_value = {"content": json.dumps(self._judge_payload()), "usage": {"total_tokens": 123}}
-        evaluation = run_judge(self.debate, self.model_a, blind=True)
+        evaluation = run_judge(self.debate, self.judge_model, blind=True)
         self.assertEqual(evaluation.status, "completed")
         self.assertEqual(evaluation.scores.count(), len(DEFAULT_RUBRIC) * 2)
         self.assertEqual(evaluation.decision.outcome, "split_decision")
@@ -162,3 +163,7 @@ class JudgeViewTests(TestCase):
         data.update({key: str(value) for key, value in DEFAULT_RUBRIC.items()})
         response = self.client.post(f"/debates/{self.debate.pk}/judge/", data)
         self.assertEqual(response.status_code, 404)
+
+    def test_participant_cannot_be_reused_as_judge(self):
+        with self.assertRaises(ValueError):
+            run_judge(self.debate, self.model_a, blind=True)
