@@ -1,6 +1,6 @@
 import json
 from collections import Counter
-from django.db.models import Count, Avg
+from django.db.models import Count, Avg, Q
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
@@ -204,6 +204,6 @@ def debate_analytics(request):
         "average_latency": round(sum(latencies + turn_latencies) / len(latencies + turn_latencies)) if latencies or turn_latencies else None,
         "input_tokens": int(totals["input_tokens"]), "output_tokens": int(totals["output_tokens"]),
         "token_data_available": bool(totals), "model_stats": participants.values("model__display_name").annotate(
-            runs=Count("id"), avg_latency=Avg("latency_ms"), completed=Count("id", filter=__import__("django").db.models.Q(status="completed"))
+            runs=Count("id"), avg_latency=Avg("latency_ms"), completed=Count("id", filter=Q(status="completed"))
         ).order_by("-runs")[:20],
     })
