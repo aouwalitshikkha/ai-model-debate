@@ -18,6 +18,10 @@
       <div class="sidebar-label">WORKSPACE</div>
       <a class="nav-link active" href="{% url 'dashboard:home' %}">Overview</a>
       <a class="nav-link" href="/debates/new/">New independent run</a>
+      <a class="nav-link" href="/debates/history/">Debate history</a>
+      <a class="nav-link" href="/debates/evidence/">Evidence explorer</a>
+      <a class="nav-link" href="/debates/judge-room/">Judge Room</a>
+      <a class="nav-link" href="/debates/analytics/">Analytics</a>
       <div class="sidebar-label second-label">CONFIGURATION</div>
       <a class="nav-link" href="{% url 'opencode:models' %}">Model manager</a>
       <a class="nav-link disabled" href="#" aria-disabled="true">Settings <small>Coming soon</small></a>
@@ -42,7 +46,7 @@
           <p class="eyebrow light">WELCOME TO DEBATECORE</p>
           <h2>Better decisions through structured debate.</h2>
           <p>Bring multiple AI models into one structured discussion. Compare reasoning, challenge assumptions, and preserve disagreement.</p>
-          <a class="primary-button" href="/debates/new/">＋ New independent run <span>Phase 2</span></a>
+          <a class="primary-button" href="/debates/new/">＋ New debate <span>Ready</span></a>
         </div>
         <div class="welcome-orbit" aria-hidden="true">
           <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
@@ -51,10 +55,10 @@
       </section>
 
       <section class="stats-grid" aria-label="Workspace summary">
-        <article class="stat-card"><span class="stat-label">TOTAL DEBATES</span><strong>0</strong><small>No debates yet</small></article>
+        <article class="stat-card"><span class="stat-label">TOTAL DEBATES</span><strong>{{ total_debates }}</strong><small>{{ active_debates }} active now</small></article>
         <article class="stat-card"><span class="stat-label">AVAILABLE MODELS</span><strong>{{ available_model_count }}</strong><small>Discovered chat models</small></article>
-        <article class="stat-card"><span class="stat-label">API USAGE</span><strong>0</strong><small>No API calls made</small></article>
-        <article class="stat-card"><span class="stat-label">WORKSPACE STATUS</span><strong class="ready">Ready</strong><small>Foundation initialized</small></article>
+        <article class="stat-card"><span class="stat-label">PARTICIPANT RUNS</span><strong>{{ participant_runs }}</strong><small>{{ completed_debates }} completed debates</small></article>
+        <article class="stat-card"><span class="stat-label">WORKSPACE STATUS</span><strong class="ready">Ready</strong><small>Local workspace</small></article>
       </section>
 
       <section class="content-grid">
@@ -73,7 +77,14 @@
           <div class="provider-note"><a href="{% url 'opencode:models' %}">Open model manager</a> to refresh the catalogue and test a model.</div>
         </article>
       </section>
-      <footer>DebateCore · Local development build · Phase 2</footer>
+
+      <section class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">WORKSPACE</p><h3>Recent debates</h3></div><a href="/debates/history/">View history →</a></div>
+        {% for debate in recent_debates %}
+          <div class="roadmap-item"><span class="step-check">•</span><div><strong><a href="{% url 'debates:detail' debate.pk %}">Run #{{ debate.pk }} — {{ debate.question|truncatechars:100 }}</a></strong><p>{{ debate.created_at|date:"Y-m-d H:i" }} · {{ debate.participant_count }} models · {{ debate.status|title }}</p></div></div>
+        {% empty %}<p>No debates yet. Create your first multi-model debate.</p>{% endfor %}
+      </section>
+      <footer>DebateCore · Local development build · Phase 5</footer>
     </main>
   </div>
 </body>
