@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Explore a preloaded DebateCore demonstration without an API key.">
+<title>DebateCore — Interactive Demo</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--line:#27334d;--muted:#9aa9c4;--text:#edf2ff;--accent:#8da8ff;--green:#8be0b1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.shell{max-width:1180px;margin:auto;padding:28px 22px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:26px}.brand{font-weight:750;font-size:20px;color:var(--text)}
+.pill{border:1px solid #315c4b;color:var(--green);padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.15;margin:10px 0}h2{font-size:22px;margin:0 0 14px}h3{font-size:16px;margin:0 0 8px}
+p{color:var(--muted);margin:7px 0 12px}.hero,.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+.hero{padding:32px;margin-bottom:18px;background:linear-gradient(130deg,#172443,#11192b)}.eyebrow{font-size:11px;letter-spacing:.13em;color:var(--accent);font-weight:800}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.button{display:inline-block;padding:10px 15px;border-radius:9px;background:#829cff;color:#091126;font-weight:750}.button.secondary{background:#202d47;color:var(--text);border:1px solid var(--line)}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 22px}.nav{padding:8px 12px;border:1px solid var(--line);border-radius:9px;color:var(--muted)}.nav.active{background:#1d2c4c;color:#fff;border-color:#526da9}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:16px 0}.panel{margin:14px 0}.muted{color:var(--muted)}.tag{font-size:11px;color:var(--green);font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.score{font-size:27px;font-weight:800}.bar{height:7px;background:#26334d;border-radius:99px;overflow:hidden;margin:9px 0}.bar span{display:block;height:100%;background:#8da8ff}
+.turn{padding:14px 0;border-top:1px solid var(--line)}.turn:first-of-type{border-top:0}.label{font-size:12px;color:var(--accent);font-weight:750}.quote{color:var(--text)}
+.status{font-size:12px;border:1px solid var(--line);padding:4px 8px;border-radius:999px;white-space:nowrap}.notice{border-left:3px solid #d8b36a;padding:10px 14px;background:#201e1a;color:#e7d6ae;border-radius:5px}
+ol{padding-left:22px}li{margin:12px 0;color:var(--muted)}footer{margin-top:34px;color:#7786a3;font-size:12px}
+@media(max-width:600px){.shell{padding:18px 14px 40px}.hero,.panel{padding:18px}}
+</style></head>
+<body><div class="shell">
+<header><a class="brand" href="/">◈ DebateCore</a><span class="pill">PRELOADED DEMO · NO API KEY REQUIRED</span></header>
+<section class="hero"><div class="eyebrow">INTERACTIVE PRODUCT TOUR</div><h1>See how a multi-model debate reaches a judgement.</h1>
+<p>Explore a sample conversation, debate transcript, evidence ledger, and Judge report. Everything here is preloaded example content; no model calls are made and no API credits are used.</p>
+<div class="actions"><a class="button" href="{% url 'demos:home' %}?view=chat">Explore the demo</a><a class="button secondary" href="/debates/new/">Start a live debate</a></div></section>
+<nav aria-label="Demo sections">{% for key,label in sections %}<a class="nav {% if section == key %}active{% endif %}" href="{% url 'demos:home' %}?view={{ key }}">{{ label }}</a>{% endfor %}</nav>
+{% if section == "overview" %}
+<div class="grid">
+<article class="card"><div class="tag">01 · Compare</div><h2>Demo chat</h2><p>Three independent answers to the same question, including caveats.</p><a href="?view=chat">Open sample chat →</a></article>
+<article class="card"><div class="tag">02 · Challenge</div><h2>Full debate</h2><p>Follow positions, cross-examination, rebuttals, and final arguments.</p><a href="?view=debate">Open sample debate →</a></article>
+<article class="card"><div class="tag">03 · Evaluate</div><h2>Judge decision</h2><p>Inspect weighted scores, outcome, reasoning, and minority report.</p><a href="?view=judge">Open Judge report →</a></article>
+<article class="card"><div class="tag">04 · Audit</div><h2>Evidence review</h2><p>Understand support, insufficient evidence, and unverified claims.</p><a href="?view=evidence">Open evidence ledger →</a></article>
+</div>
+<section class="panel"><h2>What this demo proves — and what it does not</h2><p>It demonstrates the intended interface and report structure. It does not prove model accuracy, source validity, or live provider connectivity. All names, scores, and outputs are fictional teaching examples.</p><div class="actions"><a class="button" href="/debates/new/">Use live OpenCode models</a><a class="button secondary" href="?view=guide">Read the walkthrough</a></div></section>
+{% elif section == "chat" %}
+<section class="panel"><div class="eyebrow">SAMPLE CHAT · INDEPENDENT RESPONSES</div><h2>{{ chat.question }}</h2><p>Each participant receives the same question. They do not see the other answers during this stage.</p>
+{% for item in chat.responses %}<div class="turn"><div class="label">{{ item.label }}</div><h3>{{ item.position }}</h3><p class="quote">{{ item.answer }}</p><p><strong>Caveat:</strong> {{ item.caveat }}</p></div>{% endfor %}</section>
+{% elif section == "debate" %}
+<section class="panel"><div class="eyebrow">COMPLETE SAMPLE TRANSCRIPT</div><h2>{{ debate.title }}</h2><p>{{ debate.question }}</p>
+{% for stage in debate.stages %}<div class="turn"><h3>{{ forloop.counter }}. {{ stage.name }}</h3>{% for turn in stage.turns %}<div class="turn"><div class="label">{{ turn.speaker }}</div><p class="quote">{{ turn.text }}</p></div>{% endfor %}</div>{% endfor %}</section>
+{% elif section == "judge" %}
+<section class="panel"><div class="eyebrow">ILLUSTRATIVE JUDGE REPORT</div><div class="row"><h2>Final outcome</h2><span class="pill">{{ judgement.outcome }}</span></div><p class="quote">{{ judgement.summary }}</p><h3>Position scores</h3>
+<div class="grid">{% for item in judgement.positions %}<article class="card"><div class="label">{{ item.label }}</div><div class="score">{{ item.score }}/10</div><p>{{ item.note }}</p></article>{% endfor %}</div>
+<h3>Weighted rubric</h3>{% for item in judgement.rubric %}<div class="turn"><div class="row"><strong>{{ item.name }} · {{ item.weight }}%</strong><span>{{ item.score }}/10</span></div><div class="bar"><span style="width:{{ item.score }}0%"></span></div><p>{{ item.reason }}</p></div>{% endfor %}
+<h3>Minority report</h3><p>{{ judgement.minority_report }}</p><div class="notice">{{ judgement.limitations }}</div></section>
+{% elif section == "evidence" %}
+<section class="panel"><div class="eyebrow">CLAIM-LEVEL EVIDENCE LEDGER</div><h2>Evidence review</h2><p>Demo statuses are teaching examples, not external fact-checks.</p>
+{% for item in evidence %}<div class="turn"><div class="row"><strong>{{ item.claim }}</strong><span class="status">{{ item.status }}</span></div><p>{{ item.detail }}</p></div>{% endfor %}</section>
+{% elif section == "guide" %}
+<section class="panel"><div class="eyebrow">GUIDED WALKTHROUGH</div><h2>How a DebateCore run works</h2><ol>{% for item in walkthrough %}<li><strong>{{ item.step }}</strong><br>{{ item.detail }}</li>{% endfor %}</ol></section>
+{% elif section == "topics" %}
+<section class="panel"><div class="eyebrow">DEMO LIBRARY</div><h2>Explore sample topics</h2><div class="grid">{% for item in topics %}<article class="card"><div class="tag">{{ item.category }}</div><h3>{{ item.title }}</h3><p>{{ item.summary }}</p><a href="?view=topics&topic={{ item.slug }}">Select topic →</a></article>{% endfor %}</div>
+<div class="card"><div class="tag">SELECTED TOPIC</div><h2>{{ selected_topic.title }}</h2><p>{{ selected_topic.summary }}</p><p class="muted">The sample transcript uses the publishing-frequency example. This selection is a prompt idea, not a generated debate.</p><a class="button" href="/debates/new/">Use this idea in a live debate</a></div></section>
+{% endif %}
+<footer>DebateCore · Demo mode · Sample content only · <a href="/">Return to workspace</a></footer>
+</div></body></html>
