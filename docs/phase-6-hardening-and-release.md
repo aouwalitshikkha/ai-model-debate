@@ -36,7 +36,7 @@ python manage.py test
 The focused hardening tests can also be run with:
 
 ```powershell
-python manage.py test config.test_security debates.test_phase6 debates.test_prompt_security integrations.opencode.test_client_hardening
+python manage.py test dashboard.test_security debates.test_phase6 debates.test_prompt_security opencode.test_client_hardening
 ```
 
 These tests are included but have not been executed by the development agent or on a clean Windows machine. A live OpenCode smoke test remains manual and may incur provider usage charges.
