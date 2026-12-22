@@ -3,6 +3,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from opencode.models import AvailableModel
+from .judge_services import DEFAULT_RUBRIC
 from .models import Debate, DebateParticipant
 from .services import MAX_CONCURRENCY, MAX_PARTICIPANTS, cancel_debate, start_debate
 
@@ -35,7 +36,10 @@ def create_debate(request):
 
 def debate_detail(request, pk):
     debate = get_object_or_404(Debate.objects.prefetch_related("participants__model", "participants__response"), pk=pk)
-    return render(request, "debates/detail.html", {"debate": debate})
+    judge_models = AvailableModel.objects.filter(enabled=True).order_by("display_name")
+    return render(request, "debates/detail.html", {
+        "debate": debate, "judge_models": judge_models, "judge_rubric": DEFAULT_RUBRIC,
+    })
 
 @require_POST
 def cancel(request, pk):
