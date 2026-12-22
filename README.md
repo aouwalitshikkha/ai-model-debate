@@ -114,3 +114,12 @@ Run `python manage.py migrate`, `python manage.py check`, and `python manage.py 
 
 
 Phase 3 now stores claims, arguments, critique targets, rebuttal classifications, and position revisions. Configure 1–3 cross-examination rounds and 1–3 rebuttal rounds from the completed run page. Claim extraction is not external fact verification. See `docs/phase-3-structured-debate-engine.md`.
+
+
+## Phase 4 — Verification and Judge
+
+The Phase 4 branch adds a human-audited evidence ledger, explicit claim verification statuses, a separate OpenCode Judge model, configurable weighted rubric scoring for every participant position, blind randomized labels, transcript-linked explanations, and a final decision with objections, limitations, uncertainty, unresolved questions, and minority report. Outcomes are Winner, Qualified Consensus, Split Decision, or Inconclusive.
+
+The application does not browse or independently verify source URLs. Evidence starts as unverified; a user must manually check a source before assigning a supporting or contradicting status. The Judge is model-generated decision support, not ground truth. See `docs/phase-4-verification-and-judge.md`.
+
+Run `python manage.py migrate`, `python manage.py check`, and `python manage.py test debates opencode`. Tests are mocked and runtime checks have not yet been executed in the owner's environment. A live Judge request can incur OpenCode usage charges.
