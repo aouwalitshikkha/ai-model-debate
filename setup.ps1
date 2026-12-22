@@ -15,5 +15,6 @@ if (-not (Test-Path ".env")) {
 
 & ".\.venv\Scripts\python.exe" manage.py check
 & ".\.venv\Scripts\python.exe" manage.py migrate
+& ".\.venv\Scripts\python.exe" manage.py makemigrations --check --dry-run
 
 Write-Host "Setup complete. Run .\start.ps1 to launch DebateCore."
