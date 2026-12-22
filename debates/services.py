@@ -26,7 +26,15 @@ def _run_participant(participant_id, question, debate_id):
         DebateParticipant.objects.filter(pk=participant_id, status="queued").update(status="cancelled", completed_at=timezone.now())
         close_old_connections()
         return
-    DebateParticipant.objects.filter(pk=participant_id, status="queued").update(status="running")
+    claimed = DebateParticipant.objects.filter(pk=participant_id, status="queued").update(status="running")
+    if not claimed:
+        close_old_connections()
+        return
+    # Re-check after claiming the participant to avoid starting work after a cancellation race.
+    if _is_cancelled(debate_id):
+        DebateParticipant.objects.filter(pk=participant_id, status="running").update(status="cancelled", completed_at=timezone.now())
+        close_old_connections()
+        return
     close_old_connections()
     started = time.monotonic()
     try:
