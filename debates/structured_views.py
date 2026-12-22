@@ -16,8 +16,16 @@ def start_structured(request, pk):
     elif hasattr(debate, "structured_run"):
         messages.warning(request, "A structured debate run already exists for this independent run.")
     else:
+        try:
+            cross_rounds = int(request.POST.get("cross_examination_rounds", "1"))
+            rebuttal_rounds = int(request.POST.get("rebuttal_rounds", "1"))
+        except (TypeError, ValueError):
+            cross_rounds, rebuttal_rounds = 1, 1
+        if not 1 <= cross_rounds <= 3 or not 1 <= rebuttal_rounds <= 3:
+            messages.error(request, "Each debate stage must be configured between 1 and 3 rounds.")
+            return redirect("debates:detail", pk=pk)
         with transaction.atomic():
-            run = StructuredDebateRun.objects.create(debate=debate, status="queued")
+            run = StructuredDebateRun.objects.create(debate=debate, status="queued", cross_examination_rounds=cross_rounds, rebuttal_rounds=rebuttal_rounds)
         start_structured_run(run.pk)
         messages.success(request, "Structured debate started.")
     return redirect("debates:detail", pk=pk)
