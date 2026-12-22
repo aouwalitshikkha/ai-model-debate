@@ -6,7 +6,7 @@ Build DebateCore, a standalone browser-based multi-model AI debate and decision-
 
 The user submits a question or problem. The application sends it independently to multiple selected models available through OpenCode AI, orchestrates structured debate rounds, evaluates claims and reasoning, and produces an evidence-aware final report.
 
-The repository is currently empty. Build incrementally. Do not attempt to generate the entire application in one pass.
+The repository contains the Phase 0 Django foundation. Phase 1 OpenCode connectivity is being implemented on the `phase-1/opencode-connectivity` branch. Build incrementally; do not attempt to generate the entire application in one pass.
 
 ## 2. Fixed Product Decisions
 
@@ -417,11 +417,15 @@ Do not claim multi-model debate is inherently more accurate. Measure whether it 
 14. Keep documentation synchronized with actual behavior.
 15. At the end of each phase, report files changed, features implemented, tests run, results, known limitations, and the next recommended phase.
 
-## 17. First Task — Start Phase 0 Only
+## 17. Current Implementation Status
 
-First inspect the repository. Then propose the exact initial file structure, dependencies, settings, and implementation steps. After that, create the Django foundation, SQLite configuration, environment template, basic dashboard, tests, and Windows setup documentation.
+### Phase 0 — Foundation
+The Django project, SQLite settings, environment template, dashboard, health endpoint, and Windows setup scripts have been added to `main`. The repository content was verified on GitHub, but local Windows startup and Django test execution have not yet been confirmed by the project owner. Treat runtime acceptance as pending until the owner runs the documented checks.
 
-Do not implement the full debate engine or make live OpenCode API calls during Phase 0. Finish Phase 0 and report its acceptance-criteria status before proceeding.
+### Phase 1 — OpenCode Connectivity
+Phase 1 is being developed on the separate branch `phase-1/opencode-connectivity`. Its scope is credential loading, documented model discovery, a persistent model registry, one-model test requests, usage/latency capture, mocked tests, and troubleshooting documentation.
+
+Do not merge Phase 1 into `main` until the branch has been reviewed and the project owner has run the local test suite and an opt-in live API smoke test. Do not implement Phase 2 or the debate engine as part of Phase 1.
 
 
 ---
