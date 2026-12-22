@@ -40,6 +40,7 @@ class JudgeEvaluation(models.Model):
 
 class JudgeScore(models.Model):
     evaluation = models.ForeignKey(JudgeEvaluation, on_delete=models.CASCADE, related_name="scores")
+    position_label = models.CharField(max_length=120)
     dimension = models.CharField(max_length=60)
     weight = models.PositiveSmallIntegerField(default=0)
     score = models.DecimalField(max_digits=5, decimal_places=2)
@@ -47,7 +48,7 @@ class JudgeScore(models.Model):
     transcript_refs = models.JSONField(default=list, blank=True)
     class Meta:
         ordering = ["id"]
-        constraints = [models.UniqueConstraint(fields=["evaluation", "dimension"], name="unique_judge_dimension")]
+        constraints = [models.UniqueConstraint(fields=["evaluation", "position_label", "dimension"], name="unique_judge_position_dimension")]
 
 class FinalDecision(models.Model):
     OUTCOMES = [(v, v.replace("_", " ").title()) for v in ("winner", "qualified_consensus", "split_decision", "inconclusive")]
