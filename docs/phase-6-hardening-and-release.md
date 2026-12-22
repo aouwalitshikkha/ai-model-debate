@@ -56,7 +56,7 @@ Backups are created in the `backups` folder, which is ignored by Git. Keep a cop
 **Stop DebateCore first.** Then restore using the backup filename:
 
 ```powershell
-python manage.py restore_database --from debatecore-YYYYMMDD-HHMMSS.sqlite3 --confirm
+python manage.py restore_database --from debatecore-YYYYMMDD-HHMMSS-MICROSECONDS.sqlite3 --confirm
 ```
 
 The restore command accepts files directly inside the `backups` folder, checks SQLite integrity, creates a `pre-restore-...` safety backup of the current database, and then replaces the database. Restart with `.\start.ps1`.
