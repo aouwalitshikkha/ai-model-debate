@@ -701,5 +701,6 @@ The `phase-6/hardening-and-release` branch adds:
 - Idempotent interrupted-work recovery, invoked by the Windows startup script after a port-8000 listener check.
 - SQLite online backup and guarded restore commands with integrity checks and a pre-restore safety backup.
 - Mocked provider auth/rate-limit/timeout tests and local recovery/security/backup tests.
+- A Windows GitHub Actions workflow for clean setup, full mocked tests, Django checks, and migration consistency.
 
 Do not mark Phase 6 accepted until the complete test suite, clean Windows installation, provider failure tests, and a manual backup/restore rehearsal have been executed. This application remains local-only and has no multi-user authentication. See `docs/phase-6-hardening-and-release.md`.
