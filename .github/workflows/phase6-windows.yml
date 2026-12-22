@@ -35,6 +35,33 @@ jobs:
         run: |
           .\.venv\Scripts\python.exe manage.py test
 
+      - name: Smoke test localhost startup script
+        shell: powershell
+        run: |
+          $stdout = Join-Path $env:RUNNER_TEMP "debatecore-server.out.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "debatecore-server.err.log"
+          $server = Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "start.ps1") -WorkingDirectory $env:GITHUB_WORKSPACE -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($server.HasExited) { break }
+              Start-Sleep -Seconds 1
+              try {
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:8000/health/" -UseBasicParsing -TimeoutSec 2
+                if ($response.StatusCode -eq 200) { $ready = $true; break }
+              } catch {}
+            }
+            if (-not $ready) {
+              if (Test-Path $stdout) { Get-Content $stdout }
+              if (Test-Path $stderr) { Get-Content $stderr }
+              throw "DebateCore did not become healthy on localhost."
+            }
+          } finally {
+            if ($server -and -not $server.HasExited) {
+              & taskkill.exe /PID $server.Id /T /F | Out-Null
+            }
+          }
+
       - name: Verify migrations and Django configuration
         shell: powershell
         run: |
