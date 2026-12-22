@@ -40,3 +40,4 @@ from .structured_models import (  # noqa: E402,F401
     StructuredDebateRun, DebateRound, DebateTurn, DebateClaim, DebateArgument,
     DebateCritique, DebateRebuttal, DebateRevision, DebateExtraction,
 )
+from .judge_models import DebateEvidence, JudgeEvaluation, JudgeScore, FinalDecision  # noqa: E402,F401
