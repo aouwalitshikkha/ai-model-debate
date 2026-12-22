@@ -17,6 +17,7 @@
       </a>
       <div class="sidebar-label">WORKSPACE</div>
       <a class="nav-link active" href="{% url 'dashboard:home' %}">Overview</a>
+      <a class="nav-link" href="/demo/">Explore demo</a>
       <a class="nav-link" href="/debates/new/">New independent run</a>
       <a class="nav-link" href="/debates/history/">Debate history</a>
       <a class="nav-link" href="/debates/evidence/">Evidence explorer</a>
@@ -63,7 +64,7 @@
 
       <section class="content-grid">
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">GETTING STARTED</p><h3>Workspace tools</h3></div><span class="phase-tag">PHASE 5 / 6</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">GETTING STARTED</p><h3>Workspace tools</h3></div><span class="phase-tag">PHASE 7</span></div>
           <div class="roadmap-item done"><span class="step-check">✓</span><div><strong>Dashboard and history</strong><p>Searchable history, recent debates, and workspace metrics.</p></div><span class="item-status">CURRENT</span></div>
           <div class="roadmap-item"><span class="step-number">1</span><div><strong>Model manager</strong><p>Refresh OpenCode models and test connectivity.</p></div><span class="item-status muted">NEXT</span></div>
           <div class="roadmap-item done"><span class="step-check">✓</span><div><strong>Evidence and Judge</strong><p>Review claims, evidence records, scores, and decisions.</p></div><span class="item-status">IMPLEMENTED</span></div>
@@ -84,7 +85,8 @@
           <div class="roadmap-item"><span class="step-check">•</span><div><strong><a href="{% url 'debates:detail' debate.pk %}">Run #{{ debate.pk }} — {{ debate.question|truncatechars:100 }}</a></strong><p>{{ debate.created_at|date:"Y-m-d H:i" }} · {{ debate.participant_count }} models · {{ debate.status|title }}</p></div></div>
         {% empty %}<p>No debates yet. Create your first multi-model debate.</p>{% endfor %}
       </section>
-      <footer>DebateCore · Local development build · Phase 5</footer>
+      <section class="panel"><div class="panel-heading"><div><p class="eyebrow">TRY BEFORE CONNECTING</p><h3>Explore the demo</h3></div></div><p>See sample model responses, a full debate, evidence review, and a Judge report without an OpenCode API key or API usage.</p><a class="primary-button" href="/demo/">Open demo experience</a></section>
+      <footer>DebateCore · Local development build · Phase 7</footer>
     </main>
   </div>
 </body>
