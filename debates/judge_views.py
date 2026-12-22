@@ -1,6 +1,5 @@
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 from opencode.models import AvailableModel
 from .models import Debate
@@ -34,7 +33,7 @@ def judge_debate(request, pk):
     if not hasattr(debate, "structured_run") or debate.structured_run.status not in {"completed", "partial"}:
         messages.error(request, "Complete the structured debate before requesting a Judge evaluation.")
         return redirect("debates:detail", pk=pk)
-    model = get_object_or_404(AvailableModel, pk=request.POST.get("evaluator_model"), enabled=True)
+    model = get_object_or_404(AvailableModel.objects.exclude(pk__in=debate.participants.values_list("model_id", flat=True)), pk=request.POST.get("evaluator_model"), enabled=True)
     try:
         rubric = normalize_rubric({key: request.POST.get(key, DEFAULT_RUBRIC[key]) for key in DEFAULT_RUBRIC})
     except ValueError as exc:
