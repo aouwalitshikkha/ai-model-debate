@@ -151,6 +151,6 @@ Run `python manage.py check`, `python manage.py makemigrations --check --dry-run
 
 Open **Explore demo** from the dashboard or visit http://127.0.0.1:8000/demo/. The preloaded demo includes independent sample chat responses, a full debate transcript, an illustrative Judge report with weighted rubric, an evidence ledger, a guided walkthrough, and a topic library. It does not require an OpenCode API key, make provider requests, create database records, or consume API credits. All sample names, scores, and content are fictional teaching examples, not live model outputs or verified research.
 
-Use **Start a live debate** to leave the demo and open the existing OpenCode-powered workflow. Live debates may incur provider usage charges. See docs/phase-7-demo-experience.md for scope and verification steps.
+Use **Start a live debate** to leave the demo and open the existing OpenCode-powered workflow. Live debates may incur provider usage charges. See [the demo guide](docs/demo-guide.md) for page-by-page instructions, review steps, and the screenshot capture plan. See [Phase 7 implementation notes](docs/phase-7-demo-experience.md) for scope and verification requirements.
 
 Run the demo tests with `python manage.py test demos`, then run the full suite with `python manage.py test`. The phase remains pending until automated and manual checks pass.
