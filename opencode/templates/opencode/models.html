@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenCode Models — DebateCore</title>
+  {% load static %}<link rel="stylesheet" href="{% static 'dashboard/css/app.css' %}">
+  <style>
+    .page-wrap{max-width:1100px;margin:0 auto;padding:34px 28px}.panel{margin:16px 0}.rowline{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.muted{color:#778398;font-size:13px}.action{border:0;border-radius:7px;padding:10px 14px;background:#42469c;color:white;font-weight:700;cursor:pointer}.action:disabled{opacity:.5}.field{width:100%;padding:11px;border:1px solid #dfe4ed;border-radius:7px;font:inherit}.model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.model-card{border:1px solid #e7eaf1;border-radius:9px;padding:15px}.model-card h4{margin:0 0 6px}.model-id{font:11px ui-monospace,monospace;color:#778398;overflow-wrap:anywhere}.message{padding:11px 14px;background:#f0f2fa;border-radius:7px;margin:10px 0;font-size:13px}.message.error{background:#fff0ef;color:#9d332c}.message.success{background:#eaf7f0;color:#246b4c}form{margin:0}.test-form{display:grid;gap:10px;margin-top:12px}.result{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f7fa;padding:12px;border-radius:7px;font-size:13px;line-height:1.6}.top-link{color:#43499e;text-decoration:none;font-size:13px}
+  </style>
+</head>
+<body><main class="page-wrap">
+  <div class="rowline"><div><p class="eyebrow">CONFIGURATION / PROVIDER</p><h1>OpenCode model manager</h1><p class="muted">Discover available chat models and run an explicit single-model test.</p></div><a class="top-link" href="{% url 'dashboard:home' %}">← Dashboard</a></div>
+  {% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}
+  <section class="panel">
+    <div class="rowline"><div><h3>Connection status</h3><p class="muted">{% if configured %}API key detected in local environment. The key is never displayed.{% else %}No API key detected. Add OPENCODE_API_KEY to your local .env file and restart the server.{% endif %}</p></div><span class="phase-tag">{% if configured %}KEY CONFIGURED{% else %}NOT CONFIGURED{% endif %}</span></div>
+    <form method="post" action="{% url 'opencode:refresh' %}">{% csrf_token %}<button class="action" type="submit" {% if not configured %}disabled{% endif %}>Refresh model catalogue</button></form>
+  </section>
+  <section class="panel"><div class="rowline"><h3>Available chat models</h3><span class="muted">{{ models|length }} enabled</span></div>
+    {% if models %}<div class="model-grid">{% for model in models %}<article class="model-card"><h4>{{ model.display_name }}</h4><div class="model-id">{{ model.model_id }}</div>{% if model.provider %}<p class="muted">{{ model.provider }}</p>{% endif %}
+      <form class="test-form" method="post" action="{% url 'opencode:test' %}">{% csrf_token %}<input type="hidden" name="model_id" value="{{ model.pk }}"><textarea class="field" name="prompt" rows="3" maxlength="4000" placeholder="Enter a short test prompt" required></textarea><button class="action" type="submit" {% if not configured %}disabled{% endif %}>Send test prompt</button></form>
+    </article>{% endfor %}</div>{% else %}<p class="muted">No models discovered yet. Configure your API key, then refresh the catalogue.</p>{% endif %}
+  </section>
+  <section class="panel"><h3>Recent test runs</h3>{% for run in recent_tests %}<div class="model-card"><div class="rowline"><strong>{{ run.model.display_name }}</strong><span class="muted">{{ run.created_at|date:"Y-m-d H:i" }} · {{ run.latency_ms|default:"—" }} ms</span></div><p class="muted">Prompt: {{ run.prompt|truncatechars:180 }}</p>{% if run.response %}<div class="result">{{ run.response }}</div>{% endif %}{% if run.usage %}<p class="muted">Usage: {{ run.usage }}</p>{% endif %}</div>{% empty %}<p class="muted">No model tests have been run.</p>{% endfor %}</section>
+</main></body></html>
