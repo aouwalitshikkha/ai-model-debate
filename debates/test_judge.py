@@ -4,8 +4,8 @@ from django.test import TestCase
 from opencode.models import AvailableModel
 from debates.models import Debate, DebateParticipant, ModelResponse
 from debates.structured_models import StructuredDebateRun, DebateRound, DebateTurn, DebateClaim
-from debates.judge_models import DebateEvidence, JudgeEvaluation, JudgeScore, FinalDecision
-from debates.judge_services import DEFAULT_RUBRIC, normalize_rubric, add_evidence, run_judge, _blind_transcript
+from debates.judge_models import FinalDecision
+from debates.judge_services import DEFAULT_RUBRIC, normalize_rubric, add_evidence, run_judge
 
 
 class RubricTests(TestCase):
@@ -56,19 +56,21 @@ class JudgeEvaluationTests(TestCase):
         self.debate = Debate.objects.create(question="Should cities restrict cars?", status="completed")
         self.participant_a = DebateParticipant.objects.create(debate=self.debate, model=self.model_a, status="completed")
         self.participant_b = DebateParticipant.objects.create(debate=self.debate, model=self.model_b, status="completed")
-        self.response_a = ModelResponse.objects.create(participant=self.participant_a, content="Position A supports restrictions.")
-        self.response_b = ModelResponse.objects.create(participant=self.participant_b, content="Position B opposes restrictions.")
+        ModelResponse.objects.create(participant=self.participant_a, content="Position A supports restrictions.")
+        ModelResponse.objects.create(participant=self.participant_b, content="Position B opposes restrictions.")
         self.run = StructuredDebateRun.objects.create(debate=self.debate, status="completed")
         round_obj = DebateRound.objects.create(run=self.run, number=1, stage="final", status="completed")
         DebateTurn.objects.create(round=round_obj, participant=self.participant_a, status="completed", content="Final A.")
         DebateTurn.objects.create(round=round_obj, participant=self.participant_b, status="completed", content="Final B.")
 
-    def _judge_payload(self):
+    def _judge_payload(self, positions=("Position 1", "Position 2")):
         return {
             "overall_explanation": "The evidence is limited but positions can be compared.",
             "scores": [
-                {"dimension": key, "score": 7, "explanation": "Reasoned assessment based on transcript.", "transcript_refs": [f"opening:{self.participant_a.pk}"]}
-                for key in DEFAULT_RUBRIC
+                {"position": position, "dimension": key, "score": 7,
+                 "explanation": "Reasoned assessment based on transcript.",
+                 "transcript_refs": [f"opening:{self.participant_a.pk}", f"opening:{self.participant_b.pk}"]}
+                for position in positions for key in DEFAULT_RUBRIC
             ],
             "outcome": "split_decision",
             "executive_answer": "There is no single decisive answer from the supplied material.",
@@ -83,13 +85,10 @@ class JudgeEvaluationTests(TestCase):
 
     @patch("debates.judge_services.OpenCodeClient")
     def test_blind_judge_saves_scores_refs_and_final_decision(self, client):
-        client.return_value.create_chat_completion.return_value = {
-            "content": json.dumps(self._judge_payload()),
-            "usage": {"total_tokens": 123},
-        }
+        client.return_value.create_chat_completion.return_value = {"content": json.dumps(self._judge_payload()), "usage": {"total_tokens": 123}}
         evaluation = run_judge(self.debate, self.model_a, blind=True)
         self.assertEqual(evaluation.status, "completed")
-        self.assertEqual(evaluation.scores.count(), len(DEFAULT_RUBRIC))
+        self.assertEqual(evaluation.scores.count(), len(DEFAULT_RUBRIC) * 2)
         self.assertEqual(evaluation.decision.outcome, "split_decision")
         self.assertTrue(all(score.transcript_refs for score in evaluation.scores.all()))
         prompt = client.return_value.create_chat_completion.call_args.args[1]
@@ -99,9 +98,8 @@ class JudgeEvaluationTests(TestCase):
 
     @patch("debates.judge_services.OpenCodeClient")
     def test_blind_false_discloses_participant_labels(self, client):
-        client.return_value.create_chat_completion.return_value = {
-            "content": json.dumps(self._judge_payload()), "usage": {},
-        }
+        payload = self._judge_payload(("Secret Model A", "Secret Model B"))
+        client.return_value.create_chat_completion.return_value = {"content": json.dumps(payload), "usage": {}}
         run_judge(self.debate, self.model_a, blind=False)
         prompt = client.return_value.create_chat_completion.call_args.args[1]
         self.assertIn("Secret Model A", prompt)
