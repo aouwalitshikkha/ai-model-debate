@@ -39,7 +39,7 @@ The focused hardening tests can also be run with:
 python manage.py test dashboard.test_security debates.test_phase6 debates.test_prompt_security opencode.test_client_hardening
 ```
 
-These tests are included but have not been executed by the development agent or on a clean Windows machine. A live OpenCode smoke test remains manual and may incur provider usage charges.
+A Windows GitHub Actions workflow (`.github/workflows/phase6-windows.yml`) now runs the clean setup, complete mocked test suite, Django checks, and migration consistency check on Phase 6 branch pushes and pull requests. Check the branch's Actions/status results before accepting the phase. A live OpenCode smoke test remains manual and may incur provider usage charges.
 
 ## Database backup
 
@@ -89,7 +89,7 @@ It does not retry provider requests automatically. It preserves completed respon
 - Interrupted work is not resumed automatically. The user can inspect partial results and start a new run.
 - Evidence sources are not automatically browsed or independently verified.
 - The dashboard is not a production deployment configuration.
-- Runtime test results, clean Windows installation, real provider failure smoke tests, and a manual backup/restore rehearsal are still required before release approval.
+- Passing Windows CI, real provider failure smoke tests, and a manual backup/restore rehearsal are still required before release approval.
 
 ## Troubleshooting
 
