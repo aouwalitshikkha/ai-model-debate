@@ -2,7 +2,7 @@
 
 DebateCore is a local, browser-based multi-model AI debate workspace for Windows 10/11. The planned AI integration is **OpenCode AI only**.
 
-> Current development branch: `phase-5/dashboard-and-exports`, based on Phase 4. Dashboard, history, evidence review, Judge Room, analytics, live progress polling, and Markdown/JSON exports are implemented. Runtime verification remains pending.
+> Current development branch: `phase-6/hardening-and-release`, based on Phase 5. Phase 6 adds security headers and configuration checks, SQLite WAL/busy-timeout settings, restart recovery, integrity-checked database backup/restore commands, and hardening regression tests. Runtime verification remains pending.
 
 ## Requirements
 
@@ -130,3 +130,18 @@ Run `python manage.py migrate`, `python manage.py check`, and `python manage.py 
 Phase 5 adds searchable debate history, an evidence explorer, a dedicated Judge Room, local usage/performance analytics, live progress polling, and Markdown/JSON exports. Exports retain partial/failure states and disclose verification limitations. See `docs/phase-5-dashboard-and-exports.md`.
 
 Run `python manage.py migrate`, `python manage.py check`, `python manage.py test dashboard debates opencode`, and `python manage.py makemigrations --check --dry-run`. These checks have not been executed by the development agent; runtime acceptance is pending.
+
+
+## Phase 6 — Hardening and release
+
+Phase 6 adds browser security headers, stricter production secret-key checks, HttpOnly/SameSite cookies, externalized live polling JavaScript, CSRF/XSS/secret-exposure tests, prompt-injection boundaries, SQLite WAL and busy-timeout defaults, interrupted-run recovery, and verified SQLite backup/restore commands.
+
+**Startup:** `.\start.ps1` checks that port 8000 is free, runs `recover_interrupted_runs`, and then starts the server on `127.0.0.1:8000`. Completed model results are preserved after interruption; in-flight work is marked failed/partial and is not automatically retried.
+
+**Backup:** `python manage.py backup_database` writes an integrity-checked backup under `backups/`.
+
+**Restore:** stop the server, then run `python manage.py restore_database --from BACKUP_FILENAME.sqlite3 --confirm`. The command validates the backup and creates a safety backup of the current database before replacement.
+
+Keep DebateCore local-only. It has no multi-user authentication and must not be exposed to a LAN or public network. See `docs/phase-6-hardening-and-release.md` for security settings, Windows verification, backup/restore, and release gates.
+
+Run `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py test`. These checks and a clean Windows installation have not yet been executed by the development agent.
