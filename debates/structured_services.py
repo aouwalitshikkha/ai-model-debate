@@ -22,6 +22,8 @@ _ACTIVE = set()
 VALID_CATEGORIES = {item[0] for item in DebateCritique.CATEGORIES}
 VALID_REBUTTALS = {item[0] for item in DebateRebuttal.CLASSIFICATIONS}
 MAX_CONFIGURED_ROUNDS = 3
+STAGES = [("critique", "Cross-examination"), ("rebuttal", "Rebuttal"), ("final", "Final position")]
+
 
 
 def _json_payload(text):
