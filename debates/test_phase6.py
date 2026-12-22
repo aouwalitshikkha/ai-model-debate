@@ -1,4 +1,7 @@
-import sqlite3\nfrom concurrent.futures import ThreadPoolExecutor\nfrom threading import Barrier\nfrom pathlib import Path
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
