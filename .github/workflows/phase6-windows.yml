@@ -6,6 +6,7 @@ on:
       - "phase-6/**"
       - "phase-7/**"
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
