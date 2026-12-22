@@ -44,6 +44,10 @@ class StructuredDebateViewTests(TestCase):
         self.client.post(f"/debates/{self.debate.pk}/structured/start/")
         self.assertFalse(StructuredDebateRun.objects.filter(debate=self.debate).exists())
 
+    def test_start_rejects_round_count_above_limit(self):
+        self.client.post(f"/debates/{self.debate.pk}/structured/start/", {"cross_examination_rounds": "4", "rebuttal_rounds": "1"})
+        self.assertFalse(StructuredDebateRun.objects.filter(debate=self.debate).exists())
+
 
 class StructuredExtractionTests(TestCase):
     def setUp(self):
