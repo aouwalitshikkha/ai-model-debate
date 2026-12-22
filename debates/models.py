@@ -34,3 +34,6 @@ class ModelResponse(models.Model):
     content = models.TextField()
     raw_usage = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+# Import additional Phase 3 models so Django registers them during app loading.
+from .structured_models import StructuredDebateRun, DebateRound, DebateTurn  # noqa: E402,F401
