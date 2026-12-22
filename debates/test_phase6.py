@@ -1,4 +1,4 @@
-from pathlib import Path
+import sqlite3\nfrom concurrent.futures import ThreadPoolExecutor\nfrom threading import Barrier\nfrom pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -110,6 +110,44 @@ class SQLiteBackupCommandTests(TransactionTestCase):
                 with self.assertRaises(CommandError):
                     call_command("restore_database", "--from", "missing.sqlite3")
 
+    def test_restore_replaces_database_and_keeps_pre_restore_safety_copy(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            live_path = root / "live.sqlite3"
+            backup_dir = root / "backups"
+            backup_dir.mkdir()
+            backup_path = backup_dir / "known-good.sqlite3"
+            for path, value in ((live_path, "before restore"), (backup_path, "from backup")):
+                db = sqlite3.connect(path)
+                try:
+                    db.execute("CREATE TABLE sample (value TEXT)")
+                    db.execute("INSERT INTO sample(value) VALUES (?)", [value])
+                    db.commit()
+                finally:
+                    db.close()
+
+            database_settings = {"default": {
+                "ENGINE": "django.db.backends.sqlite3",
+                "NAME": str(live_path),
+                "OPTIONS": {"timeout": 30},
+            }}
+            with override_settings(DATABASES=database_settings):
+                with patch("debates.management.commands.restore_database.BACKUP_DIR", backup_dir):
+                    call_command("restore_database", "--from", "known-good.sqlite3", "--confirm")
+
+            restored = sqlite3.connect(live_path)
+            try:
+                self.assertEqual(restored.execute("SELECT value FROM sample").fetchone()[0], "from backup")
+            finally:
+                restored.close()
+            safety_files = list(backup_dir.glob("pre-restore-*.sqlite3"))
+            self.assertEqual(len(safety_files), 1)
+            safety = sqlite3.connect(safety_files[0])
+            try:
+                self.assertEqual(safety.execute("SELECT value FROM sample").fetchone()[0], "before restore")
+            finally:
+                safety.close()
+
 
 class LocalRequestSecurityTests(TestCase):
     def test_sqlite_connection_has_busy_timeout_and_supported_journal_mode(self):
@@ -119,6 +157,37 @@ class LocalRequestSecurityTests(TestCase):
             cursor.execute("PRAGMA journal_mode")
             self.assertIn(cursor.fetchone()[0].lower(), {"wal", "memory", "delete"})
 
+
+    def test_sqlite_serializes_concurrent_writes_without_losing_rows(self):
+        with TemporaryDirectory() as directory:
+            database = Path(directory) / "concurrent.sqlite3"
+            setup = sqlite3.connect(database)
+            try:
+                setup.execute("PRAGMA journal_mode=WAL")
+                setup.execute("CREATE TABLE writes (value INTEGER)")
+                setup.commit()
+            finally:
+                setup.close()
+            barrier = Barrier(2)
+
+            def writer(value):
+                db = sqlite3.connect(database, timeout=30)
+                try:
+                    db.execute("PRAGMA busy_timeout=30000")
+                    barrier.wait(timeout=5)
+                    db.execute("BEGIN IMMEDIATE")
+                    db.execute("INSERT INTO writes(value) VALUES (?)", [value])
+                    db.commit()
+                finally:
+                    db.close()
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                list(pool.map(writer, (1, 2)))
+            check = sqlite3.connect(database)
+            try:
+                self.assertEqual(check.execute("SELECT COUNT(*) FROM writes").fetchone()[0], 2)
+            finally:
+                check.close()
 
     def test_state_changing_debate_endpoint_requires_csrf(self):
         model = AvailableModel.objects.create(model_id="csrf/model", display_name="CSRF Model")
