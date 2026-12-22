@@ -86,7 +86,7 @@ Health check: http://127.0.0.1:8000/health/
 - Response text, available usage metadata, and latency persistence
 - Mocked integration tests and troubleshooting documentation
 
-Phase 2 adds multi-model independent execution. Phase 3 adds model-assisted claim/argument extraction, targeted cross-examination, configurable rebuttal rounds, participant revisions, and final-position rounds. Judge evaluation, evidence verification, and final synthesis remain for later phases.
+Phase 2 adds multi-model independent execution. Phase 3 adds model-assisted claim/argument extraction, targeted cross-examination, configurable rebuttal rounds, participant revisions, and final-position rounds. Phase 4 adds evidence provenance, human-reviewed verification statuses, blind per-position Judge scoring, and final synthesis.
 
 Follow `agent.md` for the complete product requirements and development phases.
 
