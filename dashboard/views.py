@@ -1,18 +1,23 @@
+from django.conf import settings
+from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import render
-from django.conf import settings
-
 from opencode.models import AvailableModel
+from debates.models import Debate, DebateParticipant
 
 
 def home(request):
-    """Render the initial local dashboard."""
+    recent_debates = Debate.objects.annotate(participant_count=Count("participants", distinct=True))[:8]
     return render(request, "dashboard/home.html", {
         "available_model_count": AvailableModel.objects.filter(enabled=True).count(),
         "opencode_configured": bool(settings.OPENCODE_API_KEY),
+        "total_debates": Debate.objects.count(),
+        "active_debates": Debate.objects.filter(status__in=["queued", "running"]).count(),
+        "completed_debates": Debate.objects.filter(status="completed").count(),
+        "participant_runs": DebateParticipant.objects.count(),
+        "recent_debates": recent_debates,
     })
 
 
 def health(request):
-    """Lightweight health endpoint for local diagnostics."""
     return JsonResponse({"status": "ok", "application": "DebateCore"})
