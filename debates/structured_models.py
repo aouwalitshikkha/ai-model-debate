@@ -76,6 +76,7 @@ class DebateCritique(models.Model):
 
 class DebateRebuttal(models.Model):
     CLASSIFICATIONS = [(v, v.replace("_", " ").title()) for v in ("accepted", "partially_accepted", "rejected", "needs_evidence")]
+    source_turn = models.ForeignKey(DebateTurn, on_delete=models.CASCADE, null=True, blank=True, related_name="rebuttals_submitted")
     critique = models.ForeignKey(DebateCritique, on_delete=models.CASCADE, related_name="rebuttals")
     participant = models.ForeignKey(DebateParticipant, on_delete=models.CASCADE, related_name="structured_rebuttals")
     classification = models.CharField(max_length=24, choices=CLASSIFICATIONS)
