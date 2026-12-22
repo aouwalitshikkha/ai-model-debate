@@ -43,3 +43,50 @@ class StructuredDebateViewTests(TestCase):
         self.debate.participants.filter().first().save()
         self.client.post(f"/debates/{self.debate.pk}/structured/start/")
         self.assertFalse(StructuredDebateRun.objects.filter(debate=self.debate).exists())
+
+
+class StructuredExtractionTests(TestCase):
+    def setUp(self):
+        model_a = AvailableModel.objects.create(model_id="extract-a", display_name="Extractor A")
+        model_b = AvailableModel.objects.create(model_id="extract-b", display_name="Extractor B")
+        self.debate = Debate.objects.create(question="Should cities restrict cars?", status="completed")
+        self.owner = DebateParticipant.objects.create(debate=self.debate, model=model_a, status="completed")
+        self.other = DebateParticipant.objects.create(debate=self.debate, model=model_b, status="completed")
+        self.run = StructuredDebateRun.objects.create(debate=self.debate)
+        self.response = ModelResponse.objects.create(participant=self.other, content="Cars create congestion.")
+        self.round = DebateRound.objects.create(run=self.run, number=1, stage="critique")
+        self.turn = DebateTurn.objects.create(round=self.round, participant=self.owner, status="completed", content="Critique")
+
+    def test_json_parser_accepts_fenced_json(self):
+        from debates.structured_services import _json_payload
+        self.assertEqual(_json_payload(' ```json\n{"claims": []}\n``` '), {"claims": []})
+
+    @patch("debates.structured_services._call_model", return_value={"content": '{"claims":[{"id":"C1","text":"Cars create congestion.","type":"factual"}],"arguments":[{"id":"A1","conclusion":"Restrict cars","premises":["Congestion is harmful"],"reasoning":"Reduce traffic","claim_refs":["C1"]}]}'})
+    def test_extraction_persists_claims_and_arguments(self, mocked):
+        from debates.structured_services import extract_response
+        self.assertTrue(extract_response(self.response))
+        self.assertEqual(self.response.structured_claims.count(), 1)
+        self.assertEqual(self.response.structured_arguments.count(), 1)
+        self.assertEqual(self.response.structured_extraction.status, "completed")
+
+    @patch("debates.structured_services._call_model", return_value={"content": "not json"})
+    def test_invalid_extraction_keeps_raw_output_and_marks_failure(self, mocked):
+        from debates.structured_services import extract_response
+        self.assertFalse(extract_response(self.response))
+        self.assertEqual(self.response.structured_extraction.status, "failed")
+        self.assertEqual(self.response.structured_extraction.raw_output, "not json")
+
+    def test_critique_must_target_another_participants_claim_and_deduplicates(self):
+        from debates.structured_services import _save_critique
+        target = DebateClaim.objects.create(response=self.response, claim_key="C1", text="Cars create congestion.")
+        item = {"target_claim_id": target.pk, "category": "unsupported_assertion", "explanation": "No evidence was supplied."}
+        self.assertTrue(_save_critique(self.turn, item, self.run))
+        self.assertTrue(_save_critique(self.turn, item, self.run))
+        self.assertEqual(DebateCritique.objects.count(), 1)
+
+    def test_critique_cannot_target_own_claim(self):
+        from debates.structured_services import _save_critique
+        own_response = ModelResponse.objects.create(participant=self.owner, content="My position")
+        own_claim = DebateClaim.objects.create(response=own_response, claim_key="C1", text="Own claim")
+        item = {"target_claim_id": own_claim.pk, "category": "unsupported_assertion", "explanation": "Challenge"}
+        self.assertFalse(_save_critique(self.turn, item, self.run))
