@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from unittest.mock import patch
 from django.test import TestCase
 from opencode.models import AvailableModel
@@ -128,3 +129,30 @@ class JudgeEvaluationTests(TestCase):
             evaluation = run_judge(self.debate, self.model_a, blind=True)
             self.assertEqual(evaluation.status, "completed")
             self.assertEqual(evaluation.decision.outcome, outcome)
+
+
+class JudgeViewTests(TestCase):
+    def setUp(self):
+        self.model_a = AvailableModel.objects.create(model_id="view-a", display_name="Participant A")
+        self.model_b = AvailableModel.objects.create(model_id="view-b", display_name="Participant B")
+        self.judge_model = AvailableModel.objects.create(model_id="view-judge", display_name="Independent Judge")
+        self.debate = Debate.objects.create(question="Q", status="completed")
+        DebateParticipant.objects.create(debate=self.debate, model=self.model_a, status="completed")
+        DebateParticipant.objects.create(debate=self.debate, model=self.model_b, status="completed")
+        StructuredDebateRun.objects.create(debate=self.debate, status="completed")
+
+    @patch("debates.judge_views.run_judge", return_value=SimpleNamespace(status="completed", error_message=""))
+    def test_view_runs_only_an_independent_enabled_judge_model(self, mocked_judge):
+        from debates.judge_services import DEFAULT_RUBRIC
+        data = {"evaluator_model": str(self.judge_model.pk), "blind": "on"}
+        data.update({key: str(value) for key, value in DEFAULT_RUBRIC.items()})
+        response = self.client.post(f"/debates/{self.debate.pk}/judge/", data)
+        self.assertEqual(response.status_code, 302)
+        mocked_judge.assert_called_once()
+
+    def test_view_rejects_a_participant_model_as_judge(self):
+        from debates.judge_services import DEFAULT_RUBRIC
+        data = {"evaluator_model": str(self.model_a.pk), "blind": "on"}
+        data.update({key: str(value) for key, value in DEFAULT_RUBRIC.items()})
+        response = self.client.post(f"/debates/{self.debate.pk}/judge/", data)
+        self.assertEqual(response.status_code, 404)
