@@ -1,0 +1,42 @@
+name: Phase 6 Windows verification
+
+on:
+  push:
+    branches:
+      - "phase-6/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-django:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Run clean Windows setup
+        shell: powershell
+        run: |
+          Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+          .\setup.ps1
+
+      - name: Run complete mocked test suite
+        shell: powershell
+        run: |
+          .\.venv\Scripts\python.exe manage.py test
+
+      - name: Verify migrations and Django configuration
+        shell: powershell
+        run: |
+          .\.venv\Scripts\python.exe manage.py check
+          .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
