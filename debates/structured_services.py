@@ -208,7 +208,7 @@ def _persist_stage_output(turn, stage, run):
                 if classification not in VALID_REBUTTALS:
                     continue
                 rebuttal = DebateRebuttal.objects.create(
-                    critique=critique, participant=turn.participant,
+                    source_turn=turn, critique=critique, participant=turn.participant,
                     classification=classification, explanation=str(item.get("explanation", ""))[:5000],
                     revised_position=str(item.get("revised_position", ""))[:5000],
                 )
@@ -242,8 +242,9 @@ def _prompt_for(turn, stage, context, run):
         critiques = list(DebateCritique.objects.filter(
             target_claim__response__participant=turn.participant
         ) | DebateCritique.objects.filter(target_argument__response__participant=turn.participant))
-        data = [{"id": c.pk, "category": c.category, "explanation": c.explanation,
-                 "requested_correction": c.requested_correction} for c in critiques[:30]]
+        data = [{"critique_id": c.pk, "category": c.category, "explanation": c.explanation,
+                 "requested_correction": c.requested_correction,
+                 "previous_responses": list(c.rebuttals.filter(participant=turn.participant).values("classification", "explanation")[:3])} for c in critiques[:30]]
         return (
             f"Original question: {run.debate.question}\nYour earlier response:\n{turn.participant.response.content[:5000]}\n"
             f"Critiques directed at your claims or arguments (JSON data):\n{json.dumps(data, ensure_ascii=False)}\n"
