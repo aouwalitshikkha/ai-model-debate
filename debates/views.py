@@ -36,7 +36,7 @@ def create_debate(request):
 
 def debate_detail(request, pk):
     debate = get_object_or_404(Debate.objects.prefetch_related("participants__model", "participants__response"), pk=pk)
-    judge_models = AvailableModel.objects.filter(enabled=True).order_by("display_name")
+    judge_models = AvailableModel.objects.filter(enabled=True).exclude(pk__in=debate.participants.values_list("model_id", flat=True)).order_by("display_name")
     return render(request, "debates/detail.html", {
         "debate": debate, "judge_models": judge_models, "judge_rubric": DEFAULT_RUBRIC,
     })
