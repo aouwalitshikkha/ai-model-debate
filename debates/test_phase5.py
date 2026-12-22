@@ -59,3 +59,10 @@ class PhaseFiveDashboardTests(TestCase):
         response = self.client.get(reverse("debates:evidence"), {"status": "unverified"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "The earth orbits the sun.")
+
+    def test_analytics_and_judge_room_render(self):
+        analytics = self.client.get(reverse("debates:analytics"))
+        judge_room = self.client.get(reverse("debates:judge_room"))
+        self.assertEqual(analytics.status_code, 200)
+        self.assertEqual(analytics.context["total_debates"], 1)
+        self.assertEqual(judge_room.status_code, 200)
