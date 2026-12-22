@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from django.core.management import call_command, CommandError
 from django.test import TestCase, override_settings
+from django.db import connection
 
 from opencode.models import AvailableModel
 from debates.models import Debate, DebateParticipant
@@ -42,6 +43,17 @@ class RestartRecoveryTests(TestCase):
         self.assertIn("Interrupted by application restart", round_obj.turns.filter(status="failed").first().error_message)
         self.assertEqual(evaluation.status, "failed")
         self.assertEqual(round_obj.turns.filter(status="completed").count(), 1)
+
+    def test_cancelled_structured_run_closes_abandoned_round(self):
+        debate = Debate.objects.create(question="Cancelled structured run", status="completed")
+        participant = DebateParticipant.objects.create(debate=debate, model=self.model_a, status="completed")
+        run = StructuredDebateRun.objects.create(debate=debate, status="cancelled")
+        round_obj = DebateRound.objects.create(run=run, number=1, stage="critique", status="running")
+        DebateTurn.objects.create(round=round_obj, participant=participant, status="failed", error_message="Not started")
+        call_command("recover_interrupted_runs")
+        round_obj.refresh_from_db()
+        self.assertEqual(round_obj.status, "cancelled")
+        self.assertIn("cancelled", round_obj.turns.first().error_message.lower())
 
     def test_recovery_is_idempotent_and_keeps_cancelled_debate_cancelled(self):
         debate = Debate.objects.create(question="Cancelled", status="cancelled")
@@ -82,6 +94,14 @@ class SQLiteBackupCommandTests(TestCase):
 
 
 class LocalRequestSecurityTests(TestCase):
+    def test_sqlite_connection_has_busy_timeout_and_supported_journal_mode(self):
+        with connection.cursor() as cursor:
+            cursor.execute("PRAGMA busy_timeout")
+            self.assertEqual(cursor.fetchone()[0], 30000)
+            cursor.execute("PRAGMA journal_mode")
+            self.assertIn(cursor.fetchone()[0].lower(), {"wal", "memory", "delete"})
+
+
     def test_state_changing_debate_endpoint_requires_csrf(self):
         model = AvailableModel.objects.create(model_id="csrf/model", display_name="CSRF Model")
         debate = Debate.objects.create(question="CSRF protection", status="running")
