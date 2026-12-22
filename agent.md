@@ -344,17 +344,19 @@ Acceptance:
 
 ### Phase 4 — Verification and Judge
 Tasks:
-- [ ] Implement structured claim records.
-- [ ] Add evidence provenance and verification statuses.
-- [ ] Implement configurable Judge rubric.
-- [ ] Add blind evaluation where practical.
-- [ ] Implement final synthesis and minority reports.
-- [ ] Support all four decision outcomes.
+- [x] Reuse Phase 3 structured claims and arguments as the basis for evidence tracking.
+- [x] Add evidence provenance and explicit verification statuses; unchecked sources remain unverified.
+- [x] Implement configurable weighted Judge rubric (weights must total 100).
+- [x] Add blind evaluation with randomized position labels and model identity masking.
+- [x] Implement final synthesis and minority reports.
+- [x] Support winner, qualified consensus, split decision, and inconclusive outcomes.
 
 Acceptance:
-- Judge scores include explanations and transcript references.
-- Unverified claims are not presented as verified facts.
-- Disagreement and uncertainty remain visible in the final report.
+- [x] Judge scores are stored per position and dimension with explanations and validated transcript references.
+- [x] Unverified claims are not presented as verified facts.
+- [x] Disagreement and uncertainty remain visible in the final report.
+
+Runtime verification and owner review are still pending; do not treat implementation checkboxes as proof that tests passed.
 
 ### Phase 5 — Complete Dashboard and Exports
 Tasks:
@@ -681,3 +683,7 @@ These detailed requirements are implemented incrementally by phase; do not skip 
 
 ### Current Phase 3 implementation note
 The `phase-3/structured-debate-engine` branch adds model-assisted claim and argument extraction, target-specific cross-examination, configurable rebuttal rounds, rebuttal classifications, immutable participant position revisions, and a final-position round. It stores raw extraction output and parser status, and validates critique target IDs before persistence. Extraction is not fact verification. A Judge, external evidence verification, scoring, and final synthesis remain for later phases. Automated tests and Django checks have been added but have not been run in the owner's environment. Keep Phase 3 isolated; do not merge it into Phase 2 or main without explicit owner approval.
+
+
+### Current Phase 4 implementation note
+The `phase-4/verification-and-judge` branch adds user-audited evidence records, claim-level evidence aggregation, a separate non-participant OpenCode Judge, configurable weighted scoring for each position, blind randomized labels, validated transcript citations, all four decision outcomes, and a final synthesis with objections, uncertainty, unresolved questions, and a minority report. The application does not browse or independently verify sources: manually checked status records the local operator's assessment. Tests are included but have not been run in the owner's Windows environment. Keep this branch isolated; do not merge it into Phase 3, Phase 2, or main without explicit owner approval.
