@@ -2,7 +2,7 @@
 
 DebateCore is a local, browser-based multi-model AI debate workspace for Windows 10/11. The planned AI integration is **OpenCode AI only**.
 
-> Current development branch: `phase-6/hardening-and-release`, based on Phase 5. Phase 6 adds security headers and configuration checks, SQLite WAL/busy-timeout settings, restart recovery, integrity-checked database backup/restore commands, and hardening regression tests. Runtime verification remains pending.
+> Current development branch: `phase-7/demo-experience`, based on Phase 6. Phase 7 adds a no-provider demo tour with sample chat, debate transcript, Judge report, evidence review, guided walkthrough, and topic library.
 
 ## Requirements
 
@@ -145,3 +145,12 @@ Phase 6 adds browser security headers, stricter production secret-key checks, Ht
 Keep DebateCore local-only. It has no multi-user authentication and must not be exposed to a LAN or public network. See `docs/phase-6-hardening-and-release.md` for security settings, Windows verification, backup/restore, and release gates.
 
 Run `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py test`. A Windows GitHub Actions workflow runs the clean setup, complete mocked test suite, Django checks, and migration consistency check on Phase 6 branch pushes. Review its result before accepting the phase; a live provider smoke test and manual restore rehearsal remain owner tasks.
+
+
+## Phase 7 — Demo experience
+
+Open **Explore demo** from the dashboard or visit http://127.0.0.1:8000/demo/. The preloaded demo includes independent sample chat responses, a full debate transcript, an illustrative Judge report with weighted rubric, an evidence ledger, a guided walkthrough, and a topic library. It does not require an OpenCode API key, make provider requests, create database records, or consume API credits. All sample names, scores, and content are fictional teaching examples, not live model outputs or verified research.
+
+Use **Start a live debate** to leave the demo and open the existing OpenCode-powered workflow. Live debates may incur provider usage charges. See docs/phase-7-demo-experience.md for scope and verification steps.
+
+Run the demo tests with `python manage.py test demos`, then run the full suite with `python manage.py test`. The phase remains pending until automated and manual checks pass.
