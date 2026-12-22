@@ -36,4 +36,7 @@ class ModelResponse(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 # Import additional Phase 3 models so Django registers them during app loading.
-from .structured_models import StructuredDebateRun, DebateRound, DebateTurn  # noqa: E402,F401
+from .structured_models import (  # noqa: E402,F401
+    StructuredDebateRun, DebateRound, DebateTurn, DebateClaim, DebateArgument,
+    DebateCritique, DebateRebuttal, DebateRevision, DebateExtraction,
+)
