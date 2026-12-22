@@ -92,3 +92,13 @@ class DebateRevision(models.Model):
     class Meta:
         ordering = ["version"]
         constraints = [models.UniqueConstraint(fields=["participant", "version"], name="unique_participant_position_version")]
+
+
+class DebateExtraction(models.Model):
+    response = models.OneToOneField(ModelResponse, on_delete=models.CASCADE, related_name="structured_extraction")
+    status = models.CharField(max_length=20, default="pending")
+    raw_output = models.TextField(blank=True)
+    error_message = models.CharField(max_length=500, blank=True)
+    schema_version = models.CharField(max_length=20, default="1.0")
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
