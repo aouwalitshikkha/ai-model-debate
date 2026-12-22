@@ -2,7 +2,7 @@
 
 DebateCore is a local, browser-based multi-model AI debate workspace for Windows 10/11. The planned AI integration is **OpenCode AI only**.
 
-> Current status: Phase 2 implementation on `phase-2/multi-model-execution`. Multi-model independent execution is implemented; runtime testing is pending.
+> Current status: Phase 3 implementation on `phase-3/structured-debate-engine`. Structured debate rounds are implemented; runtime testing is pending.
 
 ## Requirements
 
@@ -86,7 +86,7 @@ Health check: http://127.0.0.1:8000/health/
 - Response text, available usage metadata, and latency persistence
 - Mocked integration tests and troubleshooting documentation
 
-Phase 2 adds multi-model independent execution. Structured debate rounds, Judge, evidence verification, and final synthesis remain out of scope.
+Phase 2 adds multi-model independent execution. Phase 3 adds cross-examination, rebuttal, and final-position rounds. Judge evaluation, evidence verification, and final synthesis remain for later phases.
 
 Follow `agent.md` for the complete product requirements and development phases.
 
@@ -104,3 +104,10 @@ Run tests with `python manage.py test`. Phase 1 includes mocked tests; a live AP
 Open **New independent run** from the dashboard, enter one question, select 2–10 discovered models, and choose a concurrency limit from 1–5. Each selected model receives the same question without seeing other responses. Results, participant status, latency, usage metadata, and sanitized errors are saved independently in SQLite. See `docs/phase-2-multi-model-execution.md` for cancellation behavior, limitations, and tests.
 
 Run `python manage.py migrate`, then `python manage.py test debates opencode` and `python manage.py check`. These checks have not yet been executed in the development environment; run them locally before treating Phase 2 as approved.
+
+
+## Phase 3 — Structured debate engine
+
+After a Phase 2 independent run completes with at least two successful participants, use **Start structured debate** on its result page. Each model receives the original question and previous participant contributions in three ordered stages: cross-examination, rebuttal, and final position. Every turn is saved independently with status, latency, usage metadata, and errors. See `docs/phase-3-structured-debate-engine.md` for workflow and limitations.
+
+Run `python manage.py migrate`, `python manage.py check`, and `python manage.py test debates opencode`. Runtime checks have not yet been executed; do not treat Phase 3 as verified until these pass locally.
