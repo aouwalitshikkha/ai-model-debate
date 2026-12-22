@@ -28,6 +28,7 @@ class JudgeEvaluation(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="queued", db_index=True)
     blind = models.BooleanField(default=True)
     rubric = models.JSONField(default=dict)
+    position_totals = models.JSONField(default=dict, blank=True)
     overall_explanation = models.TextField(blank=True)
     raw_output = models.TextField(blank=True)
     usage = models.JSONField(default=dict, blank=True)
