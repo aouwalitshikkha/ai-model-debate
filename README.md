@@ -2,14 +2,14 @@
 
 DebateCore is a local, browser-based multi-model AI debate workspace for Windows 10/11. The planned AI integration is **OpenCode AI only**.
 
-> Current status: Phase 0 foundation. The dashboard is a starting shell; model discovery and debate execution are not implemented yet.
+> Current status: Phase 1 connectivity implementation. Model discovery and single-model testing are available after configuring an OpenCode API key.
 
 ## Requirements
 
 - Windows 10 or 11
 - Python 3.10 or newer
 - Internet access to install Python dependencies
-- OpenCode AI credentials will be needed when Phase 1 is implemented; they are not needed for Phase 0
+- An OpenCode Console API key is required for model discovery and model test requests
 
 ## Quick start (PowerShell)
 
@@ -52,6 +52,9 @@ Edit `.env` for local settings. Never commit it. The example file contains:
 - `DJANGO_SECRET_KEY`
 - `DJANGO_DEBUG`
 - `DJANGO_ALLOWED_HOSTS`
+- `OPENCODE_API_KEY` (required for OpenCode connectivity)
+- `OPENCODE_BASE_URL` (defaults to `https://opencode.ai`)
+- `OPENCODE_TIMEOUT_SECONDS` (defaults to 45)
 
 The default development configuration is intended only for local use. The development server binds to `127.0.0.1`, not a public network interface.
 
@@ -85,3 +88,11 @@ Not included yet:
 - Debate persistence models and history
 
 Follow `agent.md` for product requirements, implementation phases, and coding-agent instructions. Implement Phase 1 only after Phase 0 has been reviewed and accepted.
+
+## Phase 1 — OpenCode connectivity
+
+Add your API key to `.env` as `OPENCODE_API_KEY=...`, restart the server, and open **Model manager** in the dashboard. Refresh the model catalogue, then choose a discovered chat model and submit a short test prompt. The API key stays server-side and is never shown in the browser. Test requests may incur usage charges.
+
+See [`docs/phase-1-opencode.md`](docs/phase-1-opencode.md) for API behavior, security, and troubleshooting.
+
+Run tests with `python manage.py test`. Phase 1 includes mocked tests; a live API smoke test is deliberately manual and opt-in.
