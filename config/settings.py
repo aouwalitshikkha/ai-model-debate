@@ -18,6 +18,8 @@ if not SECRET_KEY:
         SECRET_KEY = "local-development-only-key-not-for-shared-deployment"
     else:
         raise RuntimeError("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is false.")
+if not DEBUG and ("replace-with-" in SECRET_KEY or SECRET_KEY.startswith("local-development")):
+    raise RuntimeError("Replace the example DJANGO_SECRET_KEY with a unique random secret before disabling DEBUG.")
 if not DEBUG and len(SECRET_KEY) < 50:
     raise RuntimeError("DJANGO_SECRET_KEY must contain at least 50 characters when DEBUG is false.")
 
