@@ -1,9 +1,10 @@
-name: Phase 6 Windows verification
+name: Windows verification
 
 on:
   push:
     branches:
       - "phase-6/**"
+      - "phase-7/**"
   pull_request:
 
 permissions:
