@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "dashboard",
+    "opencode",
 ]
 
 MIDDLEWARE = [
@@ -90,3 +91,8 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SESSION_COOKIE_HTTPONLY = True
     CSRF_COOKIE_HTTPONLY = True
+
+# OpenCode credentials are server-side only; never expose them in templates or APIs.
+OPENCODE_API_KEY = os.getenv("OPENCODE_API_KEY", "").strip()
+OPENCODE_BASE_URL = os.getenv("OPENCODE_BASE_URL", "https://opencode.ai").rstrip("/")
+OPENCODE_TIMEOUT_SECONDS = os.getenv("OPENCODE_TIMEOUT_SECONDS", "45")
