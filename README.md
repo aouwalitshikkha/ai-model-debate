@@ -151,6 +151,20 @@ Run `python manage.py check`, `python manage.py makemigrations --check --dry-run
 
 Open **Explore demo** from the dashboard or visit http://127.0.0.1:8000/demo/. The preloaded demo includes independent sample chat responses, a full debate transcript, an illustrative Judge report with weighted rubric, an evidence ledger, a guided walkthrough, and a topic library. It does not require an OpenCode API key, make provider requests, create database records, or consume API credits. All sample names, scores, and content are fictional teaching examples, not live model outputs or verified research.
 
-Use **Start a live debate** to leave the demo and open the existing OpenCode-powered workflow. Live debates may incur provider usage charges. See [the demo guide](docs/demo-guide.md) for page-by-page instructions, review steps, and the screenshot capture plan. See [Phase 7 implementation notes](docs/phase-7-demo-experience.md) for scope and verification requirements.
+Use **Start a live debate** to leave the demo and open the existing OpenCode-powered workflow. Live debates may incur provider usage charges. See [the demo guide](docs/demo-guide.md) for page-by-page instructions. See [Phase 7 implementation notes](docs/phase-7-demo-experience.md) for scope and verification requirements.
+
+### Demo preview images
+
+The following illustrative UI mockups show the intended demo experience. They are documentation visuals, not screenshots captured from a running application; all displayed content is sample material.
+
+![DebateCore demo overview mockup](docs/screenshots/demo/01-demo-overview.svg)
+
+![DebateCore independent chat mockup](docs/screenshots/demo/02-demo-chat.svg)
+
+![DebateCore structured debate mockup](docs/screenshots/demo/03-full-debate.svg)
+
+![DebateCore Judge report mockup](docs/screenshots/demo/04-judge-report.svg)
+
+![DebateCore evidence review mockup](docs/screenshots/demo/05-evidence-review.svg)
 
 Run the demo tests with `python manage.py test demos`, then run the full suite with `python manage.py test`. The phase remains pending until automated and manual checks pass.
