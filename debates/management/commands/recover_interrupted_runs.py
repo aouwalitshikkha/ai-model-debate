@@ -21,9 +21,14 @@ class Command(BaseCommand):
                 )
                 summary["participants"] += changed
                 completed = debate.participants.filter(status="completed").count()
-                debate.status = "partial" if completed else "failed"
+                total = debate.participants.count()
+                if total and completed == total:
+                    debate.status = "completed"
+                    debate.error_message = ""
+                else:
+                    debate.status = "partial" if completed else "failed"
+                    debate.error_message = "Execution was interrupted by application restart. Existing participant results were preserved."
                 debate.completed_at = now
-                debate.error_message = "Execution was interrupted by application restart. Existing participant results were preserved."
                 debate.save(update_fields=["status", "completed_at", "error_message"])
                 summary["debates"] += 1
 
@@ -39,14 +44,26 @@ class Command(BaseCommand):
                         error_message="Interrupted by application restart before this turn completed."
                     )
                     completed_turns = round_obj.turns.filter(status="completed").count()
-                    round_obj.status = "partial" if completed_turns else "failed"
+                    total_turns = round_obj.turns.count()
+                    if total_turns and completed_turns == total_turns:
+                        round_obj.status = "completed"
+                    else:
+                        round_obj.status = "partial" if completed_turns else "failed"
                     round_obj.completed_at = now
                     round_obj.save(update_fields=["status", "completed_at"])
                     summary["rounds"] += 1
-                completed_rounds = run.rounds.filter(status__in=["completed", "partial"]).count()
-                run.status = "partial" if completed_rounds else "failed"
+                round_statuses = list(run.rounds.values_list("status", flat=True))
+                expected_rounds = run.cross_examination_rounds + run.rebuttal_rounds + 1
+                if len(round_statuses) == expected_rounds and all(status == "completed" for status in round_statuses):
+                    run.status = "completed"
+                    run.error_message = ""
+                elif any(status in {"completed", "partial"} for status in round_statuses):
+                    run.status = "partial"
+                    run.error_message = "Structured debate was interrupted by application restart. Saved turns were preserved."
+                else:
+                    run.status = "failed"
+                    run.error_message = "Structured debate was interrupted by application restart before a usable round completed."
                 run.completed_at = now
-                run.error_message = "Structured debate was interrupted by application restart. Saved turns were preserved."
                 run.save(update_fields=["status", "completed_at", "error_message"])
                 summary["structured_runs"] += 1
 
