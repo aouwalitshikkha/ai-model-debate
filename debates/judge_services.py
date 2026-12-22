@@ -2,6 +2,7 @@ import json
 import logging
 import re
 import time
+import random
 from django.utils import timezone
 from integrations.opencode.client import OpenCodeClient
 from integrations.opencode.exceptions import OpenCodeError
@@ -80,9 +81,11 @@ def add_evidence(claim, title, source_url="", excerpt="", verification_status="u
     return evidence
 
 
-def _blind_transcript(debate):
+def _blind_transcript(debate, blind=True):
     participants = list(debate.participants.filter(status="completed").select_related("model", "response").order_by("id"))
-    labels = {p.id: f"Position {index + 1}" for index, p in enumerate(participants)}
+    if blind:
+        random.shuffle(participants)
+    labels = {p.id: (f"Position {index + 1}" if blind else p.model.display_name) for index, p in enumerate(participants)}
     refs = set()
     entries = []
     for p in participants:
@@ -119,7 +122,7 @@ def run_judge(debate, evaluator_model, rubric=None, blind=True):
         debate=debate, evaluator_model=evaluator_model, rubric=rubric, blind=blind, status="queued",
     )
     try:
-        transcript, allowed_refs, labels = _blind_transcript(debate)
+        transcript, allowed_refs, labels = _blind_transcript(debate, evaluation.blind)
         claims = _claims_and_evidence(debate, labels)
         critique_items = []
         for critique in DebateCritique.objects.filter(source_turn__round__run__debate=debate).select_related("target_claim", "target_argument", "source_turn__participant"):
@@ -174,6 +177,8 @@ def run_judge(debate, evaluator_model, rubric=None, blind=True):
             if not isinstance(refs, list):
                 refs = []
             refs = [ref for ref in refs if isinstance(ref, str) and ref in allowed_refs][:20]
+            if not refs:
+                raise ValueError(f"Judge score for {dimension} must cite a valid transcript reference.")
             explanation = str(item.get("explanation", "")).strip()
             if not explanation:
                 raise ValueError(f"Judge explanation missing for {dimension}.")
