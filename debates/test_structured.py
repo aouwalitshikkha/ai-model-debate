@@ -1,6 +1,6 @@
 from unittest.mock import patch
 from django.test import TestCase
-from debates.models import Debate, DebateParticipant, ModelResponse, StructuredDebateRun, DebateRound, DebateTurn, DebateClaim, DebateCritique
+from debates.models import Debate, DebateParticipant, ModelResponse, StructuredDebateRun, DebateRound, DebateTurn, DebateClaim, DebateCritique, DebateRebuttal, DebateRevision
 from opencode.models import AvailableModel
 from debates.structured_services import _context_for, STAGES
 
@@ -90,3 +90,28 @@ class StructuredExtractionTests(TestCase):
         own_claim = DebateClaim.objects.create(response=own_response, claim_key="C1", text="Own claim")
         item = {"target_claim_id": own_claim.pk, "category": "unsupported_assertion", "explanation": "Challenge"}
         self.assertFalse(_save_critique(self.turn, item, self.run))
+
+
+    def test_rebuttal_classification_and_position_revision_are_persisted(self):
+        from debates.structured_services import _save_critique, _persist_stage_output
+        target = DebateClaim.objects.create(response=self.response, claim_key="C2", text="Cars create congestion.")
+        _save_critique(self.turn, {"target_claim_id": target.pk, "category": "missing_evidence", "explanation": "Source not provided."}, self.run)
+        critique = DebateCritique.objects.get(target_claim=target)
+        rebuttal_round = DebateRound.objects.create(run=self.run, number=2, stage="rebuttal")
+        rebuttal_turn = DebateTurn.objects.create(round=rebuttal_round, participant=self.other, status="completed", content="")
+        rebuttal_turn.content = '{"rebuttals":[{"critique_id":%s,"classification":"partially_accepted","explanation":"Partly valid.","revised_position":"I qualify my claim."}]}' % critique.pk
+        _persist_stage_output(rebuttal_turn, "rebuttal", self.run)
+        rebuttal = DebateRebuttal.objects.get(critique=critique, participant=self.other)
+        self.assertEqual(rebuttal.classification, "partially_accepted")
+        self.assertEqual(rebuttal.source_turn, rebuttal_turn)
+        self.assertEqual(DebateRevision.objects.get(rebuttal=rebuttal).position, "I qualify my claim.")
+
+    def test_invalid_rebuttal_classification_is_not_persisted(self):
+        from debates.structured_services import _save_critique, _persist_stage_output
+        target = DebateClaim.objects.create(response=self.response, claim_key="C3", text="Claim.")
+        _save_critique(self.turn, {"target_claim_id": target.pk, "category": "missing_evidence", "explanation": "No evidence."}, self.run)
+        critique = DebateCritique.objects.get(target_claim=target)
+        rebuttal_round = DebateRound.objects.create(run=self.run, number=2, stage="rebuttal")
+        rebuttal_turn = DebateTurn.objects.create(round=rebuttal_round, participant=self.other, status="completed", content='{"rebuttals":[{"critique_id":%s,"classification":"invented","explanation":"No"}]}' % critique.pk)
+        _persist_stage_output(rebuttal_turn, "rebuttal", self.run)
+        self.assertFalse(DebateRebuttal.objects.filter(critique=critique).exists())
