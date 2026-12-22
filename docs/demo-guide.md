@@ -42,23 +42,31 @@ The demo is designed to work without an OpenCode API key. The separate **Start a
 5. Finish with **Walkthrough** to see how the stages fit together.
 6. Return to the dashboard and use the live-debate link only when you intend to call OpenCode models. Live requests may incur provider usage charges.
 
-## Screenshots
+## Demo preview images
 
-Screenshots should be captured from a running local instance after the UI has been reviewed. Recommended captures:
+The repository includes five illustrative SVG UI mockups in `docs/screenshots/demo/`. They are provided to make the README and guide easier to preview without running the app. They are **not genuine screenshots** and should not be treated as proof that the current interface has been visually tested.
 
-- `01-demo-overview.png` — the demo landing page.
-- `02-demo-chat.png` — the independent sample responses.
-- `03-full-debate.png` — the four-stage sample transcript.
-- `04-judge-report.png` — outcome and weighted rubric.
-- `05-evidence-review.png` — claim-level evidence ledger.
+### Overview
 
-Save approved captures in `docs/screenshots/demo/` and add them here using relative Markdown image links, for example:
+![DebateCore demo overview mockup](screenshots/demo/01-demo-overview.svg)
 
-```markdown
-![DebateCore demo overview](screenshots/demo/01-demo-overview.png)
-```
+### Independent chat
 
-Do not use mockups or generated illustrations as if they were screenshots of the working application. No screenshots are included in this guide yet.
+![DebateCore chat mockup](screenshots/demo/02-demo-chat.svg)
+
+### Structured debate
+
+![DebateCore debate mockup](screenshots/demo/03-full-debate.svg)
+
+### Judge report
+
+![DebateCore Judge report mockup](screenshots/demo/04-judge-report.svg)
+
+### Evidence review
+
+![DebateCore evidence review mockup](screenshots/demo/05-evidence-review.svg)
+
+If genuine application screenshots are captured later, they can replace these preview images after the UI has been reviewed.
 
 ## Developer verification
 
