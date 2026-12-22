@@ -86,7 +86,7 @@ Health check: http://127.0.0.1:8000/health/
 - Response text, available usage metadata, and latency persistence
 - Mocked integration tests and troubleshooting documentation
 
-Phase 2 adds multi-model independent execution. Phase 3 adds cross-examination, rebuttal, and final-position rounds. Judge evaluation, evidence verification, and final synthesis remain for later phases.
+Phase 2 adds multi-model independent execution. Phase 3 adds model-assisted claim/argument extraction, targeted cross-examination, configurable rebuttal rounds, participant revisions, and final-position rounds. Judge evaluation, evidence verification, and final synthesis remain for later phases.
 
 Follow `agent.md` for the complete product requirements and development phases.
 
@@ -111,3 +111,6 @@ Run `python manage.py migrate`, then `python manage.py test debates opencode` an
 After a Phase 2 independent run completes with at least two successful participants, use **Start structured debate** on its result page. Each model receives the original question and previous participant contributions in three ordered stages: cross-examination, rebuttal, and final position. Every turn is saved independently with status, latency, usage metadata, and errors. See `docs/phase-3-structured-debate-engine.md` for workflow and limitations.
 
 Run `python manage.py migrate`, `python manage.py check`, and `python manage.py test debates opencode`. Runtime checks have not yet been executed; do not treat Phase 3 as verified until these pass locally.
+
+
+Phase 3 now stores claims, arguments, critique targets, rebuttal classifications, and position revisions. Configure 1–3 cross-examination rounds and 1–3 rebuttal rounds from the completed run page. Claim extraction is not external fact verification. See `docs/phase-3-structured-debate-engine.md`.
