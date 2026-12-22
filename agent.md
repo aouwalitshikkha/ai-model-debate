@@ -6,7 +6,7 @@ Build DebateCore, a standalone browser-based multi-model AI debate and decision-
 
 The user submits a question or problem. The application sends it independently to multiple selected models available through OpenCode AI, orchestrates structured debate rounds, evaluates claims and reasoning, and produces an evidence-aware final report.
 
-The repository contains the Phase 0 Django foundation. Phase 1 OpenCode connectivity is being implemented on the `phase-1/opencode-connectivity` branch. Build incrementally; do not attempt to generate the entire application in one pass.
+The repository contains the Phase 0 Django foundation and Phase 1 OpenCode connectivity. Phase 2 multi-model independent execution is implemented on `phase-2/multi-model-execution`; runtime tests and owner approval remain pending. Build incrementally; do not attempt to generate the entire application in one pass.
 
 ## 2. Fixed Product Decisions
 
@@ -423,9 +423,10 @@ Do not claim multi-model debate is inherently more accurate. Measure whether it 
 The Django project, SQLite settings, environment template, dashboard, health endpoint, and Windows setup scripts have been added to `main`. The repository content was verified on GitHub, but local Windows startup and Django test execution have not yet been confirmed by the project owner. Treat runtime acceptance as pending until the owner runs the documented checks.
 
 ### Phase 1 — OpenCode Connectivity
-Phase 1 is being developed on the separate branch `phase-1/opencode-connectivity`. Its scope is credential loading, documented model discovery, a persistent model registry, one-model test requests, usage/latency capture, mocked tests, and troubleshooting documentation.
+Phase 1 is implemented on the separate branch `phase-1/opencode-connectivity`. Its scope is credential loading, model discovery, a persistent model registry, one-model test requests, usage/latency capture, mocked tests, and troubleshooting documentation. Runtime acceptance still requires owner-run local tests and an opt-in live API smoke test.
 
-Do not merge Phase 1 into `main` until the branch has been reviewed and the project owner has run the local test suite and an opt-in live API smoke test. Do not implement Phase 2 or the debate engine as part of Phase 1.
+### Phase 2 — Multi-Model Independent Execution
+Phase 2 is implemented on `phase-2/multi-model-execution`, based on Phase 1. It adds variable model selection, bounded parallel requests, independent response persistence, participant-level status/latency/usage/errors, partial completion, cancellation checks, and a polling result page. It does not implement debate rounds, claim extraction, rebuttals, judging, verification, or synthesis. Runtime tests have not yet been executed; do not mark the phase verified or merge it until the owner reviews the branch and runs the documented tests.
 
 
 ---
@@ -675,4 +676,4 @@ Add tests for:
 - Secrets are absent from logs, browser responses, and exports.
 - SQLite transactions are not held open during network requests.
 
-These detailed requirements do not change the instruction to implement Phase 0 only on the first development pass.
+These detailed requirements are implemented incrementally by phase; do not skip ahead of the currently approved phase.
