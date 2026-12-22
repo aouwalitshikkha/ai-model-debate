@@ -12,7 +12,7 @@ BACKUP_DIR = Path(settings.BASE_DIR) / "backups"
 
 
 def _integrity_check(path):
-    db = sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True)
+    db = sqlite3.connect(Path(path).resolve())
     try:
         return db.execute("PRAGMA integrity_check").fetchone()[0]
     finally:
@@ -65,7 +65,7 @@ class Command(BaseCommand):
             fd, temp_name = tempfile.mkstemp(prefix="debatecore-restore-", suffix=".sqlite3", dir=database_path.parent)
             os.close(fd)
             temp_path = Path(temp_name)
-            source_db = sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)
+            source_db = sqlite3.connect(source)
             target_db = sqlite3.connect(temp_path)
             try:
                 source_db.backup(target_db)
