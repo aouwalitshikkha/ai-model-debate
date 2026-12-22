@@ -4,7 +4,7 @@ from django.urls import reverse
 
 class SecurityHeaderTests(SimpleTestCase):
     def test_dashboard_has_security_headers(self):
-        response = self.client.get(reverse("dashboard:home"))
+        response = self.client.get(reverse("dashboard:health"))
         self.assertEqual(response.status_code, 200)
         self.assertIn("default-src 'self'", response["Content-Security-Policy"])
         self.assertIn("script-src 'self'", response["Content-Security-Policy"])
