@@ -19,7 +19,7 @@
       <a class="nav-link active" href="{% url 'dashboard:home' %}">Overview</a>
       <a class="nav-link disabled" href="#" aria-disabled="true">Debate history <small>Coming soon</small></a>
       <div class="sidebar-label second-label">CONFIGURATION</div>
-      <a class="nav-link disabled" href="#" aria-disabled="true">Model manager <small>Phase 1</small></a>
+      <a class="nav-link" href="{% url 'opencode:models' %}">Model manager</a>
       <a class="nav-link disabled" href="#" aria-disabled="true">Settings <small>Coming soon</small></a>
       <div class="sidebar-footer">
         <span class="status-dot"></span>
@@ -52,14 +52,14 @@
 
       <section class="stats-grid" aria-label="Workspace summary">
         <article class="stat-card"><span class="stat-label">TOTAL DEBATES</span><strong>0</strong><small>No debates yet</small></article>
-        <article class="stat-card"><span class="stat-label">AVAILABLE MODELS</span><strong>—</strong><small>Connect in Phase 1</small></article>
+        <article class="stat-card"><span class="stat-label">AVAILABLE MODELS</span><strong>{{ available_model_count }}</strong><small>Discovered chat models</small></article>
         <article class="stat-card"><span class="stat-label">API USAGE</span><strong>0</strong><small>No API calls made</small></article>
         <article class="stat-card"><span class="stat-label">WORKSPACE STATUS</span><strong class="ready">Ready</strong><small>Foundation initialized</small></article>
       </section>
 
       <section class="content-grid">
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">GETTING STARTED</p><h3>Development roadmap</h3></div><span class="phase-tag">PHASE 0 / 6</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">GETTING STARTED</p><h3>Development roadmap</h3></div><span class="phase-tag">PHASE 1 / 6</span></div>
           <div class="roadmap-item done"><span class="step-check">✓</span><div><strong>Project foundation</strong><p>Django, SQLite, local dashboard, and Windows setup.</p></div><span class="item-status">CURRENT</span></div>
           <div class="roadmap-item"><span class="step-number">1</span><div><strong>OpenCode AI connection</strong><p>Discover available models and test one model request.</p></div><span class="item-status muted">NEXT</span></div>
           <div class="roadmap-item"><span class="step-number">2</span><div><strong>Independent model responses</strong><p>Run selected models concurrently and save their responses.</p></div></div>
@@ -69,11 +69,11 @@
           <p class="eyebrow">AI PROVIDER</p>
           <h3>OpenCode AI</h3>
           <p class="provider-copy">OpenCode AI is the only supported model provider for this project.</p>
-          <div class="provider-status"><span class="status-dot idle"></span><span>Not connected yet</span></div>
-          <div class="provider-note">Connection setup is scheduled for Phase 1. No API request has been made.</div>
+          <div class="provider-status"><span class="status-dot idle"></span><span>{% if opencode_configured %}API key configured{% else %}API key not configured{% endif %}</span></div>
+          <div class="provider-note"><a href="{% url 'opencode:models' %}">Open model manager</a> to refresh the catalogue and test a model.</div>
         </article>
       </section>
-      <footer>DebateCore · Local development build · Phase 0</footer>
+      <footer>DebateCore · Local development build · Phase 1</footer>
     </main>
   </div>
 </body>
