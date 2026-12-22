@@ -141,6 +141,10 @@ def run_judge(debate, evaluator_model, rubric=None, blind=True):
     from django.db import transaction
 
     rubric = normalize_rubric(rubric or DEFAULT_RUBRIC)
+    if not evaluator_model.enabled:
+        raise ValueError("The selected Judge model is not enabled.")
+    if debate.participants.filter(model=evaluator_model).exists():
+        raise ValueError("The Judge model must be separate from debate participants.")
     evaluation = JudgeEvaluation.objects.create(
         debate=debate, evaluator_model=evaluator_model, rubric=rubric, blind=blind, status="queued",
     )
