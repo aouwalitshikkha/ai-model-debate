@@ -18,9 +18,9 @@ This application does not browse or independently validate URLs. A manually chec
 
 After a structured debate reaches completed or partial status, choose an enabled OpenCode model that was not a participant. The Judge request is a separate provider call and may incur usage charges.
 
-Blind evaluation is enabled by default. Participant model names are removed from the Judge transcript and participant positions are randomly relabeled. This is practical anonymization, not perfect blindness: a response may identify its own model or contain recognizable style.
+Blind evaluation is enabled by default. Participant model names are removed from the Judge transcript and participant positions are randomly relabeled. This is practical anonymization, not perfect blindness. This is practical anonymization, not perfect blindness: a response may identify its own model or contain recognizable style.
 
-The default weighted rubric totals 100:
+The Judge model must be separate from the debate participants. It scores every position independently on every rubric dimension. The application calculates a weighted total from the validated scores and configured weights. The default weighted rubric totals 100:
 - Factual accuracy — 25
 - Evidence quality — 25
 - Logical consistency — 20
@@ -28,7 +28,7 @@ The default weighted rubric totals 100:
 - Completeness — 10
 - Transparency about uncertainty — 5
 
-Weights can be changed, but must remain whole numbers totaling exactly 100. The Judge scores each position on every dimension from 0 to 10. Every score stores an explanation and validated references to persisted opening responses or debate turns. Invented transcript references are rejected.
+Weights can be changed, but must remain whole numbers totaling exactly 100. The Judge scores each position on every dimension from 0 to 10. Every per-position score stores an explanation and validated references to persisted opening responses or debate turns. Invented or missing references are rejected. A split decision must include a minority report; every decision must state uncertainty.
 
 ## Decision and synthesis
 
