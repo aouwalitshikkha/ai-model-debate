@@ -50,6 +50,16 @@ class Command(BaseCommand):
                 run.save(update_fields=["status", "completed_at", "error_message"])
                 summary["structured_runs"] += 1
 
+            for run in StructuredDebateRun.objects.filter(status="cancelled"):
+                for round_obj in run.rounds.filter(status__in=["queued", "running"]):
+                    round_obj.turns.filter(status="failed", error_message="Not started").update(
+                        error_message="Structured debate was cancelled before this turn started."
+                    )
+                    round_obj.status = "cancelled"
+                    round_obj.completed_at = now
+                    round_obj.save(update_fields=["status", "completed_at"])
+                    summary["rounds"] += 1
+
             for evaluation in JudgeEvaluation.objects.filter(status="queued"):
                 evaluation.status = "failed"
                 evaluation.error_message = "Judge evaluation was interrupted by application restart; run it again if needed."
