@@ -295,6 +295,9 @@ def _execute(run_id):
         participants = list(run.debate.participants.filter(status="completed").select_related("model", "response"))
         # Extraction is a separate, auditable step. Failed parses retain raw output and do not invent claims.
         for participant in participants:
+            run.refresh_from_db()
+            if run.status == "cancelled":
+                break
             extract_response(participant.response)
         stages = [("critique", "Cross-examination")] * run.cross_examination_rounds
         stages += [("rebuttal", "Rebuttal")] * run.rebuttal_rounds
@@ -349,5 +352,5 @@ def start_structured_run(run_id):
 def cancel_structured_run(run):
     if run.status not in {"queued", "running"}:
         return False
-    StructuredDebateRun.objects.filter(pk=run.pk, status__in=["queued", "running"]).update(status="cancelled", completed_at=timezone.now())
-    return True
+    updated = StructuredDebateRun.objects.filter(pk=run.pk, status__in=["queued", "running"]).update(status="cancelled", completed_at=timezone.now())
+    return bool(updated)
