@@ -47,7 +47,7 @@ class Command(BaseCommand):
             raise CommandError(f"Backup failed SQLite integrity_check: {check}")
 
         database_path.parent.mkdir(parents=True, exist_ok=True)
-        safety_path = BACKUP_DIR / f"pre-restore-{timezone.now().strftime('%Y%m%d-%H%M%S')}.sqlite3"
+        safety_path = BACKUP_DIR / f"pre-restore-{timezone.now().strftime('%Y%m%d-%H%M%S-%f')}.sqlite3"
         temp_path = None
         try:
             # The server must be stopped. Closing Django connections avoids replacing an open DB on Windows.
@@ -74,6 +74,10 @@ class Command(BaseCommand):
                 source_db.close()
             if _integrity_check(temp_path) != "ok":
                 raise CommandError("Restored temporary database failed integrity_check.")
+            for suffix in ("-wal", "-shm"):
+                sidecar = Path(str(database_path) + suffix)
+                if sidecar.exists():
+                    sidecar.unlink()
             os.replace(temp_path, database_path)
         except Exception:
             if temp_path and temp_path.exists():
