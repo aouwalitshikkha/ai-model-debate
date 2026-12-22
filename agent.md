@@ -422,3 +422,253 @@ Do not claim multi-model debate is inherently more accurate. Measure whether it 
 First inspect the repository. Then propose the exact initial file structure, dependencies, settings, and implementation steps. After that, create the Django foundation, SQLite configuration, environment template, basic dashboard, tests, and Windows setup documentation.
 
 Do not implement the full debate engine or make live OpenCode API calls during Phase 0. Finish Phase 0 and report its acceptance-criteria status before proceeding.
+
+
+---
+
+# Detailed System Logic and Runtime Specification
+
+This section defines how DebateCore should behave internally. Treat it as the implementation contract for the debate engine, not merely a UI description.
+
+## 18. Debate State Machine
+
+A debate is a persisted workflow with explicit states:
+
+1. `CREATED`: configuration saved; no execution started.
+2. `PREPARING`: validate configuration, selected models, limits, and expected calls; create participant and stage records.
+3. `INDEPENDENT_ANALYSIS`: all participants answer independently without seeing other participants' responses.
+4. `ARGUMENT_EXTRACTION`: convert responses into structured arguments and atomic claims while preserving raw outputs.
+5. `CROSS_EXAMINATION`: participants challenge specific opposing claims and arguments.
+6. `REBUTTAL`: participants respond to critiques and may revise their positions.
+7. `VERIFICATION`: assess claims against sources only when source access is genuinely available.
+8. `FINAL_ROUND`: participants submit their final positions after seeing relevant debate material.
+9. `JUDGE_EVALUATION`: the separate Judge evaluates the debate using the configured rubric.
+10. `FINAL_SYNTHESIS`: compile the final report, evidence status, scores, uncertainty, and unresolved disagreement.
+11. `COMPLETED`: all required stages and final output are saved.
+
+Terminal or exceptional states: `FAILED`, `CANCELLED`, and `PARTIALLY_COMPLETED`. A Judge or synthesis failure must not erase earlier successful work. Allow the failed stage to be retried without rerunning completed stages unless the user explicitly requests a full rerun.
+
+Every transition must be validated by the coordinator. Persist state before and after each stage. Record stage start/end timestamps, status, input/output references, attempt count, and error information. On restart, detect interrupted work and mark it recoverable or interrupted; do not silently claim it completed.
+
+## 19. Detailed Stage Inputs and Outputs
+
+### 19.1 Intake
+
+Collect:
+- Main question or problem.
+- Background/context supplied by the user.
+- Objective (explain, compare, recommend, diagnose, plan, or other).
+- Constraints and assumptions.
+- Selected OpenCode model IDs.
+- Number of debate rounds and execution limits.
+- Optional custom role assignment and Judge rubric.
+
+Validate that at least the minimum configured number of usable participants is selected. Show a planned call count or range before starting when possible. Reject invalid or excessive limits with a clear message.
+
+### 19.2 Independent analysis
+
+All selected participants receive the same neutral task, relevant user context, output schema, and role instructions. They must not receive other participants' answers.
+
+Require structured output containing:
+- Short conclusion / proposed position.
+- Main arguments with stable argument identifiers.
+- Atomic factual or testable claims with stable claim identifiers.
+- Supporting reasoning and evidence references.
+- Assumptions.
+- Strongest known counterargument.
+- Uncertainty and limitations.
+- Confidence explanation (not confidence alone).
+
+Persist raw response and parsed structured response separately. If parsing fails, preserve the raw response and record a parse error; do not discard the participant's work.
+
+### 19.3 Argument and claim extraction
+
+Normalize responses into arguments and atomic claims. An argument should contain a conclusion, supporting premises, reasoning link, and relevant claim references. Keep source-response provenance for every extracted item.
+
+Do not silently rewrite the model's meaning. If extraction is uncertain, mark the extracted record as needing review and retain the original text.
+
+### 19.4 Cross-examination
+
+Each participant receives relevant opposing arguments, not necessarily the entire transcript if that would exceed limits. Require every critique to identify its target claim or argument and select a critique category:
+- Factual error.
+- Unsupported assertion.
+- Logical fallacy or invalid inference.
+- Missing evidence.
+- Incomplete analysis.
+- Contradiction.
+- Hidden assumption.
+- Irrelevant or non-responsive argument.
+- Practical feasibility or risk.
+
+A critique should include the target identifier, explanation, why it matters, requested evidence or correction, and severity. Encourage the strongest fair challenge, not hostile or rhetorical language. Avoid duplicate critiques.
+
+### 19.5 Rebuttal and revision
+
+For each critique, the target participant must classify its response as:
+- `ACCEPTED`: criticism is valid; explain the correction.
+- `PARTIALLY_ACCEPTED`: identify which part is valid and which remains disputed.
+- `REJECTED`: explain why the critique does not hold.
+- `NEEDS_EVIDENCE`: the point cannot yet be resolved.
+
+Participants may revise their conclusion, claims, or confidence. Preserve original and revised versions with timestamps and links to the critique that caused the change. A revision is not automatically a weakness; correcting an error should be treated positively in Judge evaluation.
+
+### 19.6 Verification
+
+Verification is distinct from internal debate. Use these statuses:
+- `VERIFIED`: a reliable source was actually checked and supports the claim within its scope.
+- `CONTRADICTED`: a checked reliable source materially conflicts with the claim.
+- `UNSUPPORTED`: available checked sources do not support the claim, or the cited evidence is insufficient.
+- `UNVERIFIED`: no adequate source check was performed or available.
+- `OPINION`: normative, subjective, or interpretive statement not directly verifiable as a fact.
+
+Store source title, URL, publisher/author where available, relevant excerpt, access/check date, claim-to-source relationship, and explanation. Never fabricate source details. A model-generated citation is only a citation candidate until checked. If no external research capability is configured, perform internal consistency review only and label factual claims `UNVERIFIED`.
+
+### 19.7 Final participant position
+
+Each participant receives the original question, its own original position, relevant critiques and rebuttals, verification statuses, and the debate record needed for context. Ask for:
+- Final conclusion.
+- What changed and why.
+- Critiques accepted or rejected.
+- Claims withdrawn or qualified.
+- Remaining disagreement.
+- Uncertainty and information that would change the position.
+
+### 19.8 Judge evaluation
+
+The Judge must be logically separate from debate participants. Where practical, anonymize participant labels and avoid exposing model brand names during scoring to reduce brand bias.
+
+Provide the Judge with the original task, anonymized initial and final submissions, claims, evidence and verification records, critiques, rebuttals, revisions, and relevant transcript. Do not ask it to judge only a pre-synthesized summary.
+
+Score each configured rubric dimension from 0 to 10 and provide a reason tied to transcript/claim/evidence identifiers. With the default weights, calculate:
+
+`weighted_total = sum(dimension_score * dimension_weight) / 100`
+
+The total is a decision-support score, not objective truth. Do not reward length, confidence, or rhetorical force by themselves. Penalize fabricated citations, unsupported certainty, and failure to address strong objections. Reward valid corrections, clear reasoning, evidence quality, and honest uncertainty.
+
+The Judge must state the strongest argument against its own verdict and may abstain or return `INCONCLUSIVE`.
+
+### 19.9 Final synthesis
+
+The synthesizer must not erase meaningful disagreement. The final report should contain:
+1. Direct answer or recommendation.
+2. Best-supported conclusion and why.
+3. Strongest supporting arguments.
+4. Strongest counterarguments.
+5. Claims and evidence with verification statuses.
+6. What participants corrected or changed.
+7. Judge scores and explanations.
+8. Unresolved disagreements and minority report.
+9. Uncertainty, assumptions, and limitations.
+10. What additional evidence could change the result.
+
+## 20. Debate Coordinator: Execution Algorithm
+
+Implement orchestration in a service layer, not inside Django views or templates. The coordinator should conceptually perform:
+
+1. Create and persist the debate.
+2. Validate configuration and model availability.
+3. Create participant, stage, and planned-task records.
+4. Execute independent model calls concurrently with a strict concurrency limit.
+5. Persist each successful response immediately.
+6. Wait for completion, timeout, cancellation, or configured failure threshold.
+7. Check whether enough participants completed to continue; otherwise mark partial/failed with an explanation.
+8. Extract and persist arguments and claims.
+9. Run cross-examination tasks.
+10. Persist critiques.
+11. Run rebuttal and revision tasks.
+12. Persist rebuttals and position versions.
+13. Run verification only with real available source access; otherwise record unverified status.
+14. Run final participant-position tasks.
+15. Run Judge evaluation.
+16. Validate Judge output against a schema and rubric.
+17. Run final synthesis.
+18. Validate and persist the final report.
+19. Aggregate usage, latency, and errors from actual response metadata.
+20. Mark the debate completed only after required output is safely saved.
+
+Use bounded concurrency and per-request timeouts. Do not open a database transaction around a network/API call. Persist each task result in a short transaction. Support cancellation between stages and, where possible, during in-flight requests. Preserve successful responses when another model fails.
+
+## 21. Model Discovery and Selection Logic
+
+- Refresh the model catalogue through the current documented OpenCode AI API.
+- Preserve exact API model identifiers; display names are presentation only.
+- Store only metadata actually returned or confirmed by documentation.
+- Let the user choose models manually; automatic suggestions may be added as an optional convenience.
+- Automatic selection may consider availability, confirmed capabilities, context metadata if supplied, historical latency/errors, estimated cost if supplied, and diversity where meaningful.
+- Do not claim that different model names or brands guarantee independent reasoning.
+- Never silently substitute a different model when a selected model becomes unavailable. Explain the issue and ask the user to choose or explicitly enable a fallback.
+- Keep role assignment configurable and separate from model identity.
+
+## 22. MVP Defaults and Configurability
+
+Suggested starting defaults, all configurable:
+- 3 selected models.
+- 1 independent analysis stage.
+- 1 cross-examination round.
+- 1 rebuttal round.
+- 1 final participant position.
+- 1 Judge evaluation.
+- Maximum 3 concurrent model requests.
+
+The number of models, rounds, retries, timeouts, and call limits must not be hardcoded into business logic. The MVP should support at least three selected models, independent parallel responses, one cross-examination, one rebuttal, one Judge evaluation, final synthesis, full transcript storage, and dashboard inspection.
+
+## 23. Structured Output Contracts
+
+Use Pydantic (or equivalent validated schemas) for internal stage outputs. Define versioned schemas for:
+- Participant analysis.
+- Argument and claim extraction.
+- Critique.
+- Rebuttal and revision.
+- Verification record.
+- Final participant position.
+- Judge evaluation and per-dimension score.
+- Final synthesis.
+
+Every structured object should include stable IDs or references, schema version, and provenance where applicable. Validate model output before using it in later stages. On invalid JSON or schema mismatch, attempt a bounded repair/retry only when safe; always retain the original raw output and report parse failures. Never let unvalidated model output directly control application state, filesystem paths, SQL, or executable code.
+
+## 24. Persistence and Recovery Details
+
+In addition to the initial data model, persist:
+- DebateStage / stage execution: stage name, sequence, status, start/end times, attempt, error, input/output references.
+- ModelRequest: exact model ID, request purpose, safe request metadata, attempt, status, latency, and response relation.
+- Argument: conclusion, premises/reasoning, source response, and claim references.
+- Rebuttal: critique reference, classification, explanation, and revised position/version.
+- VerificationRecord: claim, status, sources checked, check timestamp, and explanation.
+- JudgeScore: rubric dimension, weight, score, explanation, and transcript references.
+- Prompt/template version for reproducibility.
+
+Keep raw outputs as well as normalized records. Store token counts and cost only when the API provides reliable values or a clearly documented calculation is available. Mark estimates as estimates.
+
+## 25. Local Dashboard Behavior
+
+The Live Debate Room should show:
+- Current debate state and stage.
+- Participant/model status independently (queued, running, completed, failed, timed out, cancelled).
+- Round progress and completed/remaining tasks.
+- Responses as they are persisted.
+- Critiques, rebuttals, and revisions.
+- Stage-level errors with retry affordances where safe.
+- Usage/latency only when known.
+
+A failed participant must not make the entire page unusable. History should distinguish completed, partial, failed, and cancelled debates. Exports should include status and limitations so a partial debate is never presented as a complete decision.
+
+## 26. Additional Acceptance Tests
+
+Add tests for:
+- Independent analysis prompts do not contain other participants' answers.
+- Model count and round count are configurable.
+- One participant failure does not discard successful responses.
+- A retry does not duplicate already completed stage results.
+- Cancellation stops future stages and preserves saved work.
+- Restart recovery does not mark unfinished work completed.
+- Critiques reference valid claim/argument IDs.
+- Rebuttal classifications are constrained to the supported values.
+- Unchecked citations never receive `VERIFIED`.
+- Judge scores are within 0–10 and weighted totals are calculated correctly.
+- Judge may return an inconclusive verdict.
+- Synthesis preserves material disagreement and minority views.
+- Model-generated HTML is escaped and generated code is never executed.
+- Secrets are absent from logs, browser responses, and exports.
+- SQLite transactions are not held open during network requests.
+
+These detailed requirements do not change the instruction to implement Phase 0 only on the first development pass.
