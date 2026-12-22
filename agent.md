@@ -6,7 +6,7 @@ Build DebateCore, a standalone browser-based multi-model AI debate and decision-
 
 The user submits a question or problem. The application sends it independently to multiple selected models available through OpenCode AI, orchestrates structured debate rounds, evaluates claims and reasoning, and produces an evidence-aware final report.
 
-The repository contains the Phase 0 Django foundation and Phase 1 OpenCode connectivity. Phase 2 multi-model independent execution is implemented on `phase-2/multi-model-execution`; runtime tests and owner approval remain pending. Build incrementally; do not attempt to generate the entire application in one pass.
+The repository contains the Phase 0 Django foundation and Phase 1 OpenCode connectivity. Phase 2 multi-model independent execution is implemented on `phase-2/multi-model-execution`. Phase 3 structured debate rounds are implemented on `phase-3/structured-debate-engine`; runtime tests and owner approval remain pending. Build incrementally; do not attempt to generate the entire application in one pass.
 
 ## 2. Fixed Product Decisions
 
@@ -677,3 +677,7 @@ Add tests for:
 - SQLite transactions are not held open during network requests.
 
 These detailed requirements are implemented incrementally by phase; do not skip ahead of the currently approved phase.
+
+
+### Current Phase 3 implementation note
+The `phase-3/structured-debate-engine` branch adds a persisted structured run with cross-examination, rebuttal, and final-position rounds. It reuses completed Phase 2 participants and opening responses, stores each turn independently, and exposes start/cancel controls and transcripts on the run detail page. It does not yet implement claim extraction, a Judge, external evidence verification, or final synthesis. The Phase 3 test suite and Django checks must be run locally before approval. Keep Phase 3 isolated; do not merge it into Phase 2 or main without explicit owner approval.
