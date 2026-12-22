@@ -45,7 +45,7 @@ ol{padding-left:22px}li{margin:12px 0;color:var(--muted)}footer{margin-top:34px;
 {% elif section == "judge" %}
 <section class="panel"><div class="eyebrow">ILLUSTRATIVE JUDGE REPORT</div><div class="row"><h2>Final outcome</h2><span class="pill">{{ judgement.outcome }}</span></div><p class="quote">{{ judgement.summary }}</p><h3>Position scores</h3>
 <div class="grid">{% for item in judgement.positions %}<article class="card"><div class="label">{{ item.label }}</div><div class="score">{{ item.score }}/10</div><p>{{ item.note }}</p></article>{% endfor %}</div>
-<h3>Weighted rubric</h3>{% for item in judgement.rubric %}<div class="turn"><div class="row"><strong>{{ item.name }} · {{ item.weight }}%</strong><span>{{ item.score }}/10</span></div><div class="bar"><span style="width:{{ item.score }}0%"></span></div><p>{{ item.reason }}</p></div>{% endfor %}
+<h3>Weighted rubric</h3>{% for item in judgement.rubric %}<div class="turn"><div class="row"><strong>{{ item.name }} · {{ item.weight }}%</strong><span>{{ item.score }}/10</span></div><div class="bar"><span style="width:{% widthratio item.score 10 100 %}%"></span></div><p>{{ item.reason }}</p></div>{% endfor %}
 <h3>Minority report</h3><p>{{ judgement.minority_report }}</p><div class="notice">{{ judgement.limitations }}</div></section>
 {% elif section == "evidence" %}
 <section class="panel"><div class="eyebrow">CLAIM-LEVEL EVIDENCE LEDGER</div><h2>Evidence review</h2><p>Demo statuses are teaching examples, not external fact-checks.</p>
