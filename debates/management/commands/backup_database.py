@@ -18,7 +18,7 @@ class Command(BaseCommand):
         if connection.vendor != "sqlite":
             raise CommandError("This backup command currently supports SQLite only.")
         BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-        filename = options.get("output") or f"debatecore-{timezone.now().strftime('%Y%m%d-%H%M%S')}.sqlite3"
+        filename = options.get("output") or f"debatecore-{timezone.now().strftime('%Y%m%d-%H%M%S-%f')}.sqlite3"
         if Path(filename).name != filename or not filename.lower().endswith((".sqlite3", ".db")):
             raise CommandError("--output must be a filename ending in .sqlite3 or .db; directory paths are not allowed.")
         destination = BACKUP_DIR / filename
