@@ -63,7 +63,7 @@ class JudgeEvaluationTests(TestCase):
         DebateTurn.objects.create(round=round_obj, participant=self.participant_a, status="completed", content="Final A.")
         DebateTurn.objects.create(round=round_obj, participant=self.participant_b, status="completed", content="Final B.")
 
-    def _judge_payload(self, positions=("Position 1", "Position 2")):
+    def _judge_payload(self, positions=("Position 1", "Position 2"), outcome="split_decision"):
         return {
             "overall_explanation": "The evidence is limited but positions can be compared.",
             "scores": [
@@ -72,7 +72,7 @@ class JudgeEvaluationTests(TestCase):
                  "transcript_refs": [f"opening:{self.participant_a.pk}", f"opening:{self.participant_b.pk}"]}
                 for position in positions for key in DEFAULT_RUBRIC
             ],
-            "outcome": "split_decision",
+            "outcome": outcome,
             "executive_answer": "There is no single decisive answer from the supplied material.",
             "best_supported_position": "A conditional approach is best supported.",
             "supporting_arguments": ["Traffic impacts vary by location."],
@@ -90,6 +90,7 @@ class JudgeEvaluationTests(TestCase):
         self.assertEqual(evaluation.status, "completed")
         self.assertEqual(evaluation.scores.count(), len(DEFAULT_RUBRIC) * 2)
         self.assertEqual(evaluation.decision.outcome, "split_decision")
+        self.assertEqual(evaluation.position_totals, {"Position 1": 7.0, "Position 2": 7.0})
         self.assertTrue(all(score.transcript_refs for score in evaluation.scores.all()))
         prompt = client.return_value.create_chat_completion.call_args.args[1]
         self.assertNotIn("Secret Model A", prompt)
@@ -113,3 +114,13 @@ class JudgeEvaluationTests(TestCase):
         evaluation = run_judge(self.debate, self.model_a, blind=True)
         self.assertEqual(evaluation.status, "failed")
         self.assertFalse(FinalDecision.objects.filter(evaluation=evaluation).exists())
+
+    @patch("debates.judge_services.OpenCodeClient")
+    def test_all_four_decision_outcomes_are_supported(self, client):
+        for outcome in ("winner", "qualified_consensus", "split_decision", "inconclusive"):
+            client.return_value.create_chat_completion.return_value = {
+                "content": json.dumps(self._judge_payload(outcome=outcome)), "usage": {},
+            }
+            evaluation = run_judge(self.debate, self.model_a, blind=True)
+            self.assertEqual(evaluation.status, "completed")
+            self.assertEqual(evaluation.decision.outcome, outcome)
