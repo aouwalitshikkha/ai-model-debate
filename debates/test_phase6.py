@@ -1,0 +1,98 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from django.core.management import call_command, CommandError
+from django.test import TestCase, override_settings
+
+from opencode.models import AvailableModel
+from debates.models import Debate, DebateParticipant
+from debates.structured_models import StructuredDebateRun, DebateRound, DebateTurn
+from debates.judge_models import JudgeEvaluation
+
+
+class RestartRecoveryTests(TestCase):
+    def setUp(self):
+        self.model_a = AvailableModel.objects.create(model_id="recovery/a", display_name="Recovery A")
+        self.model_b = AvailableModel.objects.create(model_id="recovery/b", display_name="Recovery B")
+        self.judge = AvailableModel.objects.create(model_id="recovery/judge", display_name="Recovery Judge")
+
+    def test_recovery_preserves_completed_work_and_marks_inflight_work_partial(self):
+        debate = Debate.objects.create(question="Recover safely", status="running")
+        completed = DebateParticipant.objects.create(debate=debate, model=self.model_a, status="completed")
+        running = DebateParticipant.objects.create(debate=debate, model=self.model_b, status="running")
+        run = StructuredDebateRun.objects.create(debate=debate, status="running")
+        round_obj = DebateRound.objects.create(run=run, number=1, stage="critique", status="running")
+        DebateTurn.objects.create(round=round_obj, participant=completed, status="completed", content="Saved turn")
+        DebateTurn.objects.create(round=round_obj, participant=running, status="failed", error_message="Not started")
+        evaluation = JudgeEvaluation.objects.create(debate=debate, evaluator_model=self.judge, status="queued")
+
+        call_command("recover_interrupted_runs")
+
+        debate.refresh_from_db()
+        running.refresh_from_db()
+        run.refresh_from_db()
+        round_obj.refresh_from_db()
+        evaluation.refresh_from_db()
+        self.assertEqual(debate.status, "partial")
+        self.assertEqual(running.status, "failed")
+        self.assertEqual(running.error_message, "Interrupted by application restart; this participant was not automatically retried.")
+        self.assertEqual(run.status, "partial")
+        self.assertEqual(round_obj.status, "partial")
+        self.assertIn("Interrupted by application restart", round_obj.turns.filter(status="failed").first().error_message)
+        self.assertEqual(evaluation.status, "failed")
+        self.assertEqual(round_obj.turns.filter(status="completed").count(), 1)
+
+    def test_recovery_is_idempotent_and_keeps_cancelled_debate_cancelled(self):
+        debate = Debate.objects.create(question="Cancelled", status="cancelled")
+        participant = DebateParticipant.objects.create(debate=debate, model=self.model_a, status="running")
+        call_command("recover_interrupted_runs")
+        call_command("recover_interrupted_runs")
+        debate.refresh_from_db()
+        participant.refresh_from_db()
+        self.assertEqual(debate.status, "cancelled")
+        self.assertEqual(participant.status, "cancelled")
+
+
+class SQLiteBackupCommandTests(TestCase):
+    def test_backup_creates_integrity_checked_file(self):
+        with TemporaryDirectory() as directory:
+            with patch("debates.management.commands.backup_database.BACKUP_DIR", Path(directory)):
+                call_command("backup_database", "--output", "test-backup.sqlite3")
+            backup = Path(directory) / "test-backup.sqlite3"
+            self.assertTrue(backup.exists())
+            import sqlite3
+            db = sqlite3.connect(backup)
+            try:
+                self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            finally:
+                db.close()
+
+    def test_backup_rejects_path_traversal(self):
+        with TemporaryDirectory() as directory:
+            with patch("debates.management.commands.backup_database.BACKUP_DIR", Path(directory)):
+                with self.assertRaises(CommandError):
+                    call_command("backup_database", "--output", "../outside.sqlite3")
+
+    def test_restore_requires_explicit_confirmation(self):
+        with TemporaryDirectory() as directory:
+            with patch("debates.management.commands.restore_database.BACKUP_DIR", Path(directory)):
+                with self.assertRaises(CommandError):
+                    call_command("restore_database", "--from", "missing.sqlite3")
+
+
+class LocalRequestSecurityTests(TestCase):
+    def test_state_changing_debate_endpoint_requires_csrf(self):
+        model = AvailableModel.objects.create(model_id="csrf/model", display_name="CSRF Model")
+        debate = Debate.objects.create(question="CSRF protection", status="running")
+        DebateParticipant.objects.create(debate=debate, model=model, status="running")
+        from django.test import Client
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(f"/debates/{debate.pk}/cancel/")
+        self.assertEqual(response.status_code, 403)
+
+    @override_settings(OPENCODE_API_KEY="do-not-render-this-secret")
+    def test_dashboard_does_not_render_provider_secret(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "do-not-render-this-secret")
