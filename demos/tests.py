@@ -5,8 +5,8 @@ class DemoExperienceTests(TestCase):
     def test_demo_overview_loads_without_provider_configuration(self):
         response = self.client.get(reverse("demos:home"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Preloaded demo")
-        self.assertContains(response, "No API key required")
+        self.assertContains(response, "PRELOADED DEMO")
+        self.assertContains(response, "NO API KEY REQUIRED")
 
     def test_each_demo_section_is_available(self):
         for section in ("chat", "debate", "judge", "evidence", "guide", "topics"):
