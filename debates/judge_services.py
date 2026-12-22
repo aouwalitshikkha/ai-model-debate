@@ -54,11 +54,12 @@ def _json_payload(text):
 
 def _refresh_claim_status(claim):
     statuses = set(claim.evidence.values_list("verification_status", flat=True))
-    if not statuses or statuses == {"unverified"}:
+    reviewed = statuses - {"unverified"}
+    if not reviewed:
         status = "unverified"
-    elif statuses == {"supports"}:
+    elif reviewed == {"supports"}:
         status = "supports"
-    elif statuses == {"contradicts"}:
+    elif reviewed == {"contradicts"}:
         status = "contradicts"
     else:
         status = "insufficient"
@@ -89,7 +90,7 @@ def add_evidence(claim, title, source_url="", excerpt="", verification_status="u
 
 
 def _blind_transcript(debate, blind=True):
-    participants = list(debate.participants.filter(status="completed").select_related("model", "response").order_by("id"))
+    participants = list(debate.participants.filter(status="completed", response__isnull=False).select_related("model", "response").order_by("id"))
     if blind:
         random.shuffle(participants)
     labels = {p.id: (f"Position {index + 1}" if blind else p.model.display_name) for index, p in enumerate(participants)}
