@@ -1,6 +1,6 @@
 from unittest.mock import patch
 from django.test import TestCase
-from debates.models import Debate, DebateParticipant, StructuredDebateRun, DebateRound, DebateTurn
+from debates.models import Debate, DebateParticipant, ModelResponse, StructuredDebateRun, DebateRound, DebateTurn, DebateClaim, DebateCritique
 from opencode.models import AvailableModel
 from debates.structured_services import _context_for, STAGES
 
