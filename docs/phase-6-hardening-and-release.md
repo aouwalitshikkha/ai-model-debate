@@ -49,7 +49,7 @@ Stop is not required for the online backup command; it uses SQLite's online back
 python manage.py backup_database
 ```
 
-Backups are created under `backups/\` and are ignored by Git. Keep a copy on a separate drive or protected storage. A backup on the same disk is not protection against disk failure.
+Backups are created in the `backups` folder, which is ignored by Git. Keep a copy on a separate drive or protected storage. A backup on the same disk is not protection against disk failure.
 
 ## Database restore
 
@@ -59,7 +59,7 @@ Backups are created under `backups/\` and are ignored by Git. Keep a copy on a s
 python manage.py restore_database --from debatecore-YYYYMMDD-HHMMSS.sqlite3 --confirm
 ```
 
-The restore command accepts files directly inside `backups/\`, checks SQLite integrity, creates a `pre-restore-...` safety backup of the current database, and then replaces the database. Restart with `.\start.ps1`.
+The restore command accepts files directly inside the `backups` folder, checks SQLite integrity, creates a `pre-restore-...` safety backup of the current database, and then replaces the database. Restart with `.\start.ps1`.
 
 Never restore while the web server or another process is writing to the database. Preserve the pre-restore backup until the restored application has been checked.
 
@@ -90,3 +90,11 @@ It does not retry provider requests automatically. It preserves completed respon
 - Evidence sources are not automatically browsed or independently verified.
 - The dashboard is not a production deployment configuration.
 - Runtime test results, clean Windows installation, real provider failure smoke tests, and a manual backup/restore rehearsal are still required before release approval.
+
+## Troubleshooting
+
+- **Port 8000 is already listening:** close the existing DebateCore terminal/window before running `.\start.ps1` again. Do not run restart recovery while an active server is using the database.
+- **Startup recovery fails:** keep the error output, check that migrations completed, and run `python manage.py check`. Do not delete or reset `db.sqlite3`.
+- **OpenCode authentication failure:** verify `OPENCODE_API_KEY` in the local `.env` file, restart DebateCore, and refresh the model catalogue. The key is not displayed in the UI.
+- **Rate limit or timeout:** wait before retrying. Chat-completion POST requests are not automatically retried to avoid duplicate provider usage.
+- **Restore rejected:** confirm the web server is stopped and the source filename exists directly in the `backups` folder. Keep the pre-restore safety backup until the restored database is checked.
