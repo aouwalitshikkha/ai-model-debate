@@ -1,4 +1,3 @@
-from datetime import datetime
 from pathlib import Path
 
 from django.conf import settings
@@ -28,10 +27,16 @@ class Command(BaseCommand):
         connection.ensure_connection()
         try:
             import sqlite3
-            with sqlite3.connect(destination) as target:
+            target = sqlite3.connect(destination)
+            try:
                 connection.connection.backup(target)
-            with sqlite3.connect(destination) as check:
+            finally:
+                target.close()
+            check = sqlite3.connect(destination)
+            try:
                 result = check.execute("PRAGMA integrity_check").fetchone()[0]
+            finally:
+                check.close()
             if result != "ok":
                 destination.unlink(missing_ok=True)
                 raise CommandError(f"Backup integrity check failed: {result}")
