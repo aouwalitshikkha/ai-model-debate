@@ -67,6 +67,8 @@ def _refresh_claim_status(claim):
 
 
 def add_evidence(claim, title, source_url="", excerpt="", verification_status="unverified", manually_checked=False):
+    if not title or not title.strip():
+        raise ValueError("Evidence title is required.")
     if verification_status not in VALID_VERIFICATION:
         raise ValueError("Choose a valid evidence status.")
     if source_url:
