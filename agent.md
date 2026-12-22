@@ -691,3 +691,15 @@ The `phase-4/verification-and-judge` branch adds user-audited evidence records, 
 
 ### Current Phase 5 implementation note
 The `phase-5/dashboard-and-exports` branch adds dynamic dashboard counts and recent runs, searchable debate history, evidence explorer, Judge Room, analytics, a JSON progress endpoint with client polling, and Markdown/JSON exports. Analytics counts only numeric usage fields supplied by the provider and does not invent monetary costs. Exports preserve status/errors and include evidence-verification caveats. Tests are included but have not been run in the owner's Windows environment. Keep this branch isolated; do not merge it into Phase 4, Phase 3, Phase 2, or main without explicit owner approval.
+
+
+### Phase 6 implementation status (runtime verification pending)
+The `phase-6/hardening-and-release` branch adds:
+- Security headers, a self-only script CSP, secure cookie defaults, CSRF/XSS regression tests, and production-mode secret validation.
+- Prompt-injection boundary wording for rebuttal/final-position prompts.
+- SQLite WAL where supported and a 30-second busy timeout.
+- Idempotent interrupted-work recovery, invoked by the Windows startup script after a port-8000 listener check.
+- SQLite online backup and guarded restore commands with integrity checks and a pre-restore safety backup.
+- Mocked provider auth/rate-limit/timeout tests and local recovery/security/backup tests.
+
+Do not mark Phase 6 accepted until the complete test suite, clean Windows installation, provider failure tests, and a manual backup/restore rehearsal have been executed. This application remains local-only and has no multi-user authentication. See `docs/phase-6-hardening-and-release.md`.
