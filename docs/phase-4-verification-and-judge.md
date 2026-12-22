@@ -18,7 +18,7 @@ This application does not browse or independently validate URLs. A manually chec
 
 After a structured debate reaches completed or partial status, choose an enabled OpenCode model that was not a participant. The Judge request is a separate provider call and may incur usage charges.
 
-Blind evaluation is enabled by default. Participant model names are removed from the Judge transcript and participant positions are randomly relabeled. This is practical anonymization, not perfect blindness. This is practical anonymization, not perfect blindness: a response may identify its own model or contain recognizable style.
+Blind evaluation is enabled by default. Participant model names are removed from the Judge transcript and participant positions are randomly relabeled. This is practical anonymization, not perfect blindness: a response may identify its own model or contain recognizable style.
 
 The Judge model must be separate from the debate participants. It scores every position independently on every rubric dimension. The application calculates a weighted total from the validated scores and configured weights. The default weighted rubric totals 100:
 - Factual accuracy — 25
