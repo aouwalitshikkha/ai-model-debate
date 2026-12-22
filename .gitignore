@@ -27,3 +27,10 @@ staticfiles/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local database backups and temporary restore files
+backups/
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.log
