@@ -1,0 +1,117 @@
+import json
+from unittest.mock import patch
+from django.test import TestCase
+from opencode.models import AvailableModel
+from debates.models import Debate, DebateParticipant, ModelResponse
+from debates.structured_models import StructuredDebateRun, DebateRound, DebateTurn, DebateClaim
+from debates.judge_models import DebateEvidence, JudgeEvaluation, JudgeScore, FinalDecision
+from debates.judge_services import DEFAULT_RUBRIC, normalize_rubric, add_evidence, run_judge, _blind_transcript
+
+
+class RubricTests(TestCase):
+    def test_default_rubric_totals_one_hundred(self):
+        self.assertEqual(sum(normalize_rubric(DEFAULT_RUBRIC).values()), 100)
+
+    def test_rejects_weights_not_totaling_one_hundred(self):
+        invalid = dict(DEFAULT_RUBRIC)
+        invalid["factual_accuracy"] = 24
+        with self.assertRaises(ValueError):
+            normalize_rubric(invalid)
+
+
+class EvidenceTests(TestCase):
+    def setUp(self):
+        model = AvailableModel.objects.create(model_id="evidence-model", display_name="Evidence Model")
+        debate = Debate.objects.create(question="Q")
+        participant = DebateParticipant.objects.create(debate=debate, model=model, status="completed")
+        response = ModelResponse.objects.create(participant=participant, content="A claim.")
+        self.claim = DebateClaim.objects.create(response=response, claim_key="C1", text="A factual claim.")
+
+    def test_unverified_evidence_does_not_upgrade_claim(self):
+        add_evidence(self.claim, "Source not checked", "https://example.com", "Excerpt")
+        self.claim.refresh_from_db()
+        self.assertEqual(self.claim.verification_status, "unverified")
+
+    def test_cannot_mark_evidence_verified_without_manual_review(self):
+        with self.assertRaises(ValueError):
+            add_evidence(self.claim, "Source", verification_status="supports", manually_checked=False)
+
+    def test_manually_reviewed_evidence_updates_claim_status(self):
+        evidence = add_evidence(self.claim, "Checked source", "https://example.com", "Excerpt", "supports", True)
+        self.claim.refresh_from_db()
+        self.assertEqual(evidence.provenance, "manually_checked")
+        self.assertEqual(self.claim.verification_status, "supports")
+
+    def test_conflicting_evidence_becomes_insufficient(self):
+        add_evidence(self.claim, "Supporting source", verification_status="supports", manually_checked=True)
+        add_evidence(self.claim, "Contrary source", verification_status="contradicts", manually_checked=True)
+        self.claim.refresh_from_db()
+        self.assertEqual(self.claim.verification_status, "insufficient")
+
+
+class JudgeEvaluationTests(TestCase):
+    def setUp(self):
+        self.model_a = AvailableModel.objects.create(model_id="judge-a", display_name="Secret Model A")
+        self.model_b = AvailableModel.objects.create(model_id="judge-b", display_name="Secret Model B")
+        self.debate = Debate.objects.create(question="Should cities restrict cars?", status="completed")
+        self.participant_a = DebateParticipant.objects.create(debate=self.debate, model=self.model_a, status="completed")
+        self.participant_b = DebateParticipant.objects.create(debate=self.debate, model=self.model_b, status="completed")
+        self.response_a = ModelResponse.objects.create(participant=self.participant_a, content="Position A supports restrictions.")
+        self.response_b = ModelResponse.objects.create(participant=self.participant_b, content="Position B opposes restrictions.")
+        self.run = StructuredDebateRun.objects.create(debate=self.debate, status="completed")
+        round_obj = DebateRound.objects.create(run=self.run, number=1, stage="final", status="completed")
+        DebateTurn.objects.create(round=round_obj, participant=self.participant_a, status="completed", content="Final A.")
+        DebateTurn.objects.create(round=round_obj, participant=self.participant_b, status="completed", content="Final B.")
+
+    def _judge_payload(self):
+        return {
+            "overall_explanation": "The evidence is limited but positions can be compared.",
+            "scores": [
+                {"dimension": key, "score": 7, "explanation": "Reasoned assessment based on transcript.", "transcript_refs": [f"opening:{self.participant_a.pk}"]}
+                for key in DEFAULT_RUBRIC
+            ],
+            "outcome": "split_decision",
+            "executive_answer": "There is no single decisive answer from the supplied material.",
+            "best_supported_position": "A conditional approach is best supported.",
+            "supporting_arguments": ["Traffic impacts vary by location."],
+            "strongest_objections": ["Access needs may be harmed."],
+            "limitations": ["No independent source retrieval was performed."],
+            "unresolved_questions": ["What are local transport alternatives?"],
+            "uncertainty": "Material uncertainty remains.",
+            "minority_report": "The opposing position raises a meaningful accessibility concern.",
+        }
+
+    @patch("debates.judge_services.OpenCodeClient")
+    def test_blind_judge_saves_scores_refs_and_final_decision(self, client):
+        client.return_value.create_chat_completion.return_value = {
+            "content": json.dumps(self._judge_payload()),
+            "usage": {"total_tokens": 123},
+        }
+        evaluation = run_judge(self.debate, self.model_a, blind=True)
+        self.assertEqual(evaluation.status, "completed")
+        self.assertEqual(evaluation.scores.count(), len(DEFAULT_RUBRIC))
+        self.assertEqual(evaluation.decision.outcome, "split_decision")
+        self.assertTrue(all(score.transcript_refs for score in evaluation.scores.all()))
+        prompt = client.return_value.create_chat_completion.call_args.args[1]
+        self.assertNotIn("Secret Model A", prompt)
+        self.assertNotIn("Secret Model B", prompt)
+        self.assertIn("Position", prompt)
+
+    @patch("debates.judge_services.OpenCodeClient")
+    def test_blind_false_discloses_participant_labels(self, client):
+        client.return_value.create_chat_completion.return_value = {
+            "content": json.dumps(self._judge_payload()), "usage": {},
+        }
+        run_judge(self.debate, self.model_a, blind=False)
+        prompt = client.return_value.create_chat_completion.call_args.args[1]
+        self.assertIn("Secret Model A", prompt)
+
+    @patch("debates.judge_services.OpenCodeClient")
+    def test_invalid_transcript_reference_fails_evaluation(self, client):
+        payload = self._judge_payload()
+        for score in payload["scores"]:
+            score["transcript_refs"] = ["invented:999"]
+        client.return_value.create_chat_completion.return_value = {"content": json.dumps(payload), "usage": {}}
+        evaluation = run_judge(self.debate, self.model_a, blind=True)
+        self.assertEqual(evaluation.status, "failed")
+        self.assertFalse(FinalDecision.objects.filter(evaluation=evaluation).exists())
