@@ -8,7 +8,7 @@ from django.utils import timezone
 from integrations.opencode.client import OpenCodeClient
 from integrations.opencode.exceptions import OpenCodeError
 from .models import Debate, DebateParticipant, ModelResponse
-from .structured_models import DebateClaim, DebateCritique, DebateTurn
+from .structured_models import DebateClaim, DebateArgument, DebateCritique, DebateTurn
 from .judge_models import DebateEvidence, JudgeEvaluation, JudgeScore, FinalDecision
 
 logger = logging.getLogger(__name__)
@@ -121,6 +121,19 @@ def _claims_and_evidence(debate, labels):
     return items
 
 
+def _arguments_for_judge(debate, labels):
+    return [{
+        "argument_ref": f"argument:{argument.pk}",
+        "position": labels.get(argument.response.participant_id, "Participant"),
+        "conclusion": argument.conclusion,
+        "premises": argument.premises,
+        "reasoning": argument.reasoning,
+        "claim_refs": argument.claim_refs,
+    } for argument in DebateArgument.objects.filter(
+        response__participant__debate=debate
+    ).select_related("response__participant")]
+
+
 def run_judge(debate, evaluator_model, rubric=None, blind=True):
     from django.db import transaction
 
@@ -134,12 +147,13 @@ def run_judge(debate, evaluator_model, rubric=None, blind=True):
         if len(positions) < 2:
             raise ValueError("At least two completed participant positions are required for judging.")
         claims = _claims_and_evidence(debate, labels)
+        arguments = _arguments_for_judge(debate, labels)
         critique_items = []
         for critique in DebateCritique.objects.filter(source_turn__round__run__debate=debate).select_related("target_claim", "target_argument", "source_turn__participant"):
             critique_items.append({
                 "source_position": labels.get(critique.source_turn.participant_id, "Participant"),
                 "target_claim_ref": f"claim:{critique.target_claim_id}" if critique.target_claim_id else None,
-                "target_argument_id": critique.target_argument_id,
+                "target_argument_ref": f"argument:{critique.target_argument_id}" if critique.target_argument_id else None,
                 "category": critique.category, "explanation": critique.explanation,
                 "severity": critique.severity,
             })
@@ -158,6 +172,7 @@ def run_judge(debate, evaluator_model, rubric=None, blind=True):
             f"Positions to score independently: {json.dumps(positions)}\n"
             f"Transcript: {json.dumps(transcript, ensure_ascii=False)}\n"
             f"Claims and human-reviewed evidence statuses: {json.dumps(claims, ensure_ascii=False)}\n"
+            f"Arguments: {json.dumps(arguments, ensure_ascii=False)}\n"
             f"Critiques: {json.dumps(critique_items, ensure_ascii=False)}\n"
             "Return ONLY JSON with: overall_explanation; scores array containing one entry for EVERY "
             "position and EVERY rubric dimension, each with position (exact supplied label), dimension, "
