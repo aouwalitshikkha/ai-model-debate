@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core.management import call_command, CommandError
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.db import connection
 
 from opencode.models import AvailableModel
@@ -66,7 +66,7 @@ class RestartRecoveryTests(TestCase):
         self.assertEqual(participant.status, "cancelled")
 
 
-class SQLiteBackupCommandTests(TestCase):
+class SQLiteBackupCommandTests(TransactionTestCase):
     def test_backup_creates_integrity_checked_file(self):
         with TemporaryDirectory() as directory:
             with patch("debates.management.commands.backup_database.BACKUP_DIR", Path(directory)):
