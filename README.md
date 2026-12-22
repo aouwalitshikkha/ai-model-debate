@@ -2,7 +2,7 @@
 
 DebateCore is a local, browser-based multi-model AI debate workspace for Windows 10/11. The planned AI integration is **OpenCode AI only**.
 
-> Current status: Phase 3 implementation on `phase-3/structured-debate-engine`. Structured debate rounds are implemented; runtime testing is pending.
+> Current development branch: `phase-5/dashboard-and-exports`, based on Phase 4. Dashboard, history, evidence review, Judge Room, analytics, live progress polling, and Markdown/JSON exports are implemented. Runtime verification remains pending.
 
 ## Requirements
 
@@ -123,3 +123,10 @@ The Phase 4 branch adds a human-audited evidence ledger, explicit claim verifica
 The application does not browse or independently verify source URLs. Evidence starts as unverified; a user must manually check a source before assigning a supporting or contradicting status. The Judge is model-generated decision support, not ground truth. See `docs/phase-4-verification-and-judge.md`.
 
 Run `python manage.py migrate`, `python manage.py check`, and `python manage.py test debates opencode`. Tests are mocked and runtime checks have not yet been executed in the owner's environment. A live Judge request can incur OpenCode usage charges.
+
+
+## Phase 5 — Dashboard and exports
+
+Phase 5 adds searchable debate history, an evidence explorer, a dedicated Judge Room, local usage/performance analytics, live progress polling, and Markdown/JSON exports. Exports retain partial/failure states and disclose verification limitations. See `docs/phase-5-dashboard-and-exports.md`.
+
+Run `python manage.py migrate`, `python manage.py check`, `python manage.py test dashboard debates opencode`, and `python manage.py makemigrations --check --dry-run`. These checks have not been executed by the development agent; runtime acceptance is pending.
