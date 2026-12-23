@@ -52,7 +52,7 @@ Edit `.env` for local settings. Never commit it. The example file contains:
 - `DJANGO_SECRET_KEY`
 - `DJANGO_DEBUG`
 - `DJANGO_ALLOWED_HOSTS`
-- `OPENCODE_API_KEY` (required for OpenCode connectivity)
+- `OPENCODE_API_KEY` (optional manual configuration; can also be managed from the dashboard)
 - `OPENCODE_BASE_URL` (defaults to `https://opencode.ai`)
 - `OPENCODE_TIMEOUT_SECONDS` (defaults to 45)
 
@@ -92,7 +92,7 @@ Follow `agent.md` for the complete product requirements and development phases.
 
 ## Phase 1 — OpenCode connectivity
 
-Add your API key to `.env` as `OPENCODE_API_KEY=...`, restart the server, and open **Model manager** in the dashboard. Refresh the model catalogue, then choose a discovered chat model and submit a short test prompt. The API key stays server-side and is never shown in the browser. Test requests may incur usage charges.
+Open **OpenCode connection** from the dashboard, enter your API key, and select **Save API key**. The key is saved to the local, Git-ignored `.env` file and activated immediately; no restart is needed. You can replace or remove it from the same page. Then refresh the model catalogue, choose a discovered chat model, and submit a short test prompt. The key is never shown back in the browser or stored in SQLite. Test requests may incur usage charges. Manual `.env` configuration remains supported.
 
 See [`docs/phase-1-opencode.md`](docs/phase-1-opencode.md) for API behavior, security, and troubleshooting.
 
