@@ -34,6 +34,7 @@ class OpenCodeClientTests(TestCase):
         self.assertEqual(result["content"], "Hello")
         self.assertEqual(result["usage"]["total_tokens"], 5)
         self.assertEqual(mocked_post.call_args.kwargs["json"]["model"], "model-a")
+        self.assertGreaterEqual(mocked_post.call_args.kwargs["json"]["max_tokens"], 4000)
 
     @patch("integrations.opencode.client.httpx.get")
     def test_invalid_credentials_are_reported_without_response_body(self, mocked_get):

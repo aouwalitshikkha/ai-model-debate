@@ -92,8 +92,13 @@ class OpenCodeClient:
             raise OpenCodeRequestError("Could not retrieve the OpenCode model catalogue.") from last_error
         raise OpenCodeRequestError("Could not retrieve the OpenCode model catalogue.")
 
-    def create_chat_completion(self, model_id, prompt, max_tokens=1200, session_id=None):
+    def create_chat_completion(self, model_id, prompt, max_tokens=None, session_id=None):
         """Use the documented OpenAI-compatible chat endpoint; no automatic POST retry."""
+        if max_tokens is None:
+            try:
+                max_tokens = max(1, int(os.getenv("OPENCODE_MAX_TOKENS", "4000")))
+            except ValueError:
+                max_tokens = 4000
         if not model_id or len(model_id) > 255:
             raise OpenCodeConfigurationError("Select a valid model from the discovered model list.")
         if not prompt or not prompt.strip():
