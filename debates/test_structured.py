@@ -39,8 +39,9 @@ class StructuredDebateViewTests(TestCase):
         run = StructuredDebateRun.objects.get(debate=self.debate)
         mocked_start.assert_called_once_with(run.pk)
     def test_start_requires_two_successful_participants(self):
-        self.debate.participants.filter().first().status = "failed"
-        self.debate.participants.filter().first().save()
+        participant = self.debate.participants.first()
+        participant.status = "failed"
+        participant.save(update_fields=["status"])
         self.client.post(f"/debates/{self.debate.pk}/structured/start/")
         self.assertFalse(StructuredDebateRun.objects.filter(debate=self.debate).exists())
 
@@ -119,3 +120,30 @@ class StructuredExtractionTests(TestCase):
         rebuttal_turn = DebateTurn.objects.create(round=rebuttal_round, participant=self.other, status="completed", content='{"rebuttals":[{"critique_id":%s,"classification":"invented","explanation":"No"}]}' % critique.pk)
         _persist_stage_output(rebuttal_turn, "rebuttal", self.run)
         self.assertFalse(DebateRebuttal.objects.filter(critique=critique).exists())
+
+    def test_argument_targeted_critique_can_be_rebutted(self):
+        from debates.structured_services import _save_critique, _persist_stage_output
+        from debates.models import DebateArgument
+        target = DebateArgument.objects.create(response=self.response, argument_key="A1", conclusion="Restrict cars")
+        self.assertTrue(_save_critique(self.turn, {"target_argument_id": target.pk, "category": "invalid_inference", "explanation": "Inference is weak."}, self.run))
+        critique = DebateCritique.objects.get(target_argument=target)
+        rebuttal_round = DebateRound.objects.create(run=self.run, number=2, stage="rebuttal")
+        rebuttal_turn = DebateTurn.objects.create(
+            round=rebuttal_round, participant=self.other, status="completed",
+            content='{"rebuttals":[{"critique_id":%s,"classification":"accepted","explanation":"Fair point.","revised_position":"I revise the argument."}]}' % critique.pk,
+        )
+        _persist_stage_output(rebuttal_turn, "rebuttal", self.run)
+        rebuttal = DebateRebuttal.objects.get(critique=critique, participant=self.other)
+        self.assertEqual(rebuttal.classification, "accepted")
+        self.assertEqual(rebuttal.revised_position, "I revise the argument.")
+        self.assertEqual(DebateRevision.objects.get(rebuttal=rebuttal).position, "I revise the argument.")
+
+    def test_malformed_rebuttal_payload_is_ignored_without_error(self):
+        from debates.structured_services import _persist_stage_output
+        rebuttal_round = DebateRound.objects.create(run=self.run, number=2, stage="rebuttal")
+        rebuttal_turn = DebateTurn.objects.create(
+            round=rebuttal_round, participant=self.other, status="completed",
+            content='{"rebuttals":[{"critique_id":"not-a-number","classification":"accepted","explanation":"x"},{"critique_id":null,"classification":"rejected"}]}',
+        )
+        _persist_stage_output(rebuttal_turn, "rebuttal", self.run)
+        self.assertEqual(DebateRebuttal.objects.count(), 0)
