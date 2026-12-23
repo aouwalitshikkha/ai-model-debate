@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import time
 import random
@@ -197,7 +198,11 @@ def run_judge(debate, evaluator_model, rubric=None, blind=True):
             "A winner requires materially stronger support, not merely a higher rhetorical confidence."
         )
         started = time.monotonic()
-        result = OpenCodeClient().create_chat_completion(evaluator_model.model_id, prompt, max_tokens=3500)
+        try:
+            judge_max_tokens = max(1000, int(os.getenv("OPENCODE_STRUCTURED_MAX_TOKENS", "16000")))
+        except ValueError:
+            judge_max_tokens = 16000
+        result = OpenCodeClient().create_chat_completion(evaluator_model.model_id, prompt, max_tokens=judge_max_tokens)
         latency_ms = max(0, int((time.monotonic() - started) * 1000))
         raw_output = result["content"]
         payload = _json_payload(raw_output)

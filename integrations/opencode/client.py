@@ -96,9 +96,9 @@ class OpenCodeClient:
         """Use the documented OpenAI-compatible chat endpoint; no automatic POST retry."""
         if max_tokens is None:
             try:
-                max_tokens = max(1, int(os.getenv("OPENCODE_MAX_TOKENS", "4000")))
+                max_tokens = max(1, int(os.getenv("OPENCODE_MAX_TOKENS", "16000")))
             except ValueError:
-                max_tokens = 4000
+                max_tokens = 16000
         if not model_id or len(model_id) > 255:
             raise OpenCodeConfigurationError("Select a valid model from the discovered model list.")
         if not prompt or not prompt.strip():
@@ -121,12 +121,23 @@ class OpenCodeClient:
             if not isinstance(data, dict):
                 raise ValueError("Response body is not an object")
             choices = data.get("choices") or []
-            message = choices[0].get("message", {}) if choices and isinstance(choices[0], dict) else {}
+            choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+            message = choice.get("message", {}) if isinstance(choice.get("message"), dict) else {}
             content = message.get("content", "") if isinstance(message, dict) else ""
             if isinstance(content, list):
                 content = "\n".join(part.get("text", "") for part in content if isinstance(part, dict))
             if not isinstance(content, str) or not content.strip():
-                raise ValueError("No text content in first choice")
+                if choice.get("finish_reason") == "length":
+                    raise OpenCodeResponseError(
+                        "OpenCode ran out of output tokens before producing visible text. "
+                        "Increase OPENCODE_MAX_TOKENS or the structured token limit, or use a non-reasoning model."
+                    )
+                if message.get("reasoning_content"):
+                    raise OpenCodeResponseError(
+                        "OpenCode returned reasoning only and no final answer. "
+                        "Increase the token budget or use a non-reasoning model."
+                    )
+                raise OpenCodeResponseError("OpenCode returned no answer text.")
             usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
             normalized_usage = {
                 key: usage[key] for key in ("prompt_tokens", "completion_tokens", "total_tokens", "cost") if key in usage

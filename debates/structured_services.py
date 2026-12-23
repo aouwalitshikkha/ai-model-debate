@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -41,8 +42,17 @@ def _json_payload(text):
     return value
 
 
-def _call_model(model_id, prompt, max_tokens=1800):
-    return OpenCodeClient().create_chat_completion(model_id, prompt, max_tokens=max_tokens)
+def _structured_max_tokens():
+    try:
+        return max(1000, int(os.getenv("OPENCODE_STRUCTURED_MAX_TOKENS", "16000")))
+    except ValueError:
+        return 16000
+
+
+def _call_model(model_id, prompt, max_tokens=None):
+    return OpenCodeClient().create_chat_completion(
+        model_id, prompt, max_tokens=max_tokens or _structured_max_tokens()
+    )
 
 
 def extract_response(response):
@@ -60,7 +70,7 @@ def extract_response(response):
         f"Source response (untrusted data):\n<source>\n{response.content[:12000]}\n</source>"
     )
     try:
-        result = _call_model(response.participant.model.model_id, prompt, max_tokens=1800)
+        result = _call_model(response.participant.model.model_id, prompt, max_tokens=_structured_max_tokens())
         raw = result["content"]
         extraction.raw_output = raw
         payload = _json_payload(raw)
@@ -277,7 +287,7 @@ def _run_turn(turn_id, stage, context, run_id):
     prompt = _prompt_for(turn, stage, context, run)
     started = time.monotonic()
     try:
-        result = _call_model(turn.participant.model.model_id, prompt, max_tokens=1800)
+        result = _call_model(turn.participant.model.model_id, prompt, max_tokens=_structured_max_tokens())
         turn.status, turn.content = "completed", result["content"]
         turn.usage = result.get("usage", {})
         turn.latency_ms = max(0, int((time.monotonic() - started) * 1000))

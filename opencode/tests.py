@@ -78,6 +78,22 @@ class OpenCodeClientTests(TestCase):
         with self.assertRaises(OpenCodeConfigurationError):
             OpenCodeClient(api_key="test-key", api_mode="unknown")
 
+    @patch("integrations.opencode.client.httpx.post")
+    def test_token_limit_empty_content_has_actionable_error(self, mocked_post):
+        mocked_post.return_value = Mock(status_code=200, json=lambda: {
+            "choices": [{"finish_reason": "length", "message": {"content": "", "reasoning_content": "thinking..."}}],
+        })
+        with self.assertRaisesMessage(OpenCodeResponseError, "ran out of output tokens"):
+            OpenCodeClient(api_key="test-key").create_chat_completion("model-a", "Hi")
+
+    @patch("integrations.opencode.client.httpx.post")
+    def test_reasoning_only_response_has_actionable_error(self, mocked_post):
+        mocked_post.return_value = Mock(status_code=200, json=lambda: {
+            "choices": [{"finish_reason": "stop", "message": {"content": None, "reasoning_content": "thinking..."}}],
+        })
+        with self.assertRaisesMessage(OpenCodeResponseError, "reasoning only"):
+            OpenCodeClient(api_key="test-key").create_chat_completion("model-a", "Hi")
+
 
 class ModelServiceTests(TestCase):
     @patch("opencode.services.OpenCodeClient")
