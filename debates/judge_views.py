@@ -33,7 +33,11 @@ def judge_debate(request, pk):
     if not hasattr(debate, "structured_run") or debate.structured_run.status not in {"completed", "partial"}:
         messages.error(request, "Complete the structured debate before requesting a Judge evaluation.")
         return redirect("debates:detail", pk=pk)
-    model = get_object_or_404(AvailableModel.objects.exclude(pk__in=debate.participants.values_list("model_id", flat=True)), pk=request.POST.get("evaluator_model"), enabled=True)
+    evaluator_id = request.POST.get("evaluator_model", "")
+    if not evaluator_id.isascii() or not evaluator_id.isdigit():
+        messages.error(request, "Select a valid independent Judge model.")
+        return redirect("debates:detail", pk=pk)
+    model = get_object_or_404(AvailableModel.objects.exclude(pk__in=debate.participants.values_list("model_id", flat=True)), pk=evaluator_id, enabled=True)
     try:
         rubric = normalize_rubric({key: request.POST.get(key, DEFAULT_RUBRIC[key]) for key in DEFAULT_RUBRIC})
     except ValueError as exc:
