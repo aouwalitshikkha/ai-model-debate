@@ -24,7 +24,7 @@
       <a class="nav-link" href="/debates/judge-room/">Judge Room</a>
       <a class="nav-link" href="/debates/analytics/">Analytics</a>
       <div class="sidebar-label second-label">CONFIGURATION</div>
-      <a class="nav-link" href="{% url 'opencode:models' %}">Model manager</a>
+      <a class="nav-link" href="{% url 'opencode:models' %}" >OpenCode connection</a>
       <a class="nav-link disabled" href="#" aria-disabled="true">Settings <small>Coming soon</small></a>
       <div class="sidebar-footer">
         <span class="status-dot"></span>
@@ -75,7 +75,7 @@
           <h3>OpenCode AI</h3>
           <p class="provider-copy">OpenCode AI is the only supported model provider for this project.</p>
           <div class="provider-status"><span class="status-dot idle"></span><span>{% if opencode_configured %}API key configured{% else %}API key not configured{% endif %}</span></div>
-          <div class="provider-note"><a href="{% url 'opencode:models' %}">Open model manager</a> to refresh the catalogue and test a model.</div>
+          <div class="provider-note"><a href="{% url 'opencode:models' %}" >Manage connection &amp; models</a> to refresh the catalogue and test a model.</div>
         </article>
       </section>
 
