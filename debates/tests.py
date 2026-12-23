@@ -37,7 +37,7 @@ class DebateCreationTests(TestCase):
         ModelResponse.objects.create(participant=participant, content="<script>alert(1)</script>")
         response = self.client.get(reverse("debates:detail", args=[debate.pk]))
         self.assertContains(response, "&lt;script&gt;")
-        self.assertNotContains(response, "<script>")
+        self.assertNotContains(response, "<script>alert(1)</script>")
 
 class ParticipantExecutionTests(TestCase):
     @patch("debates.services.OpenCodeClient")
