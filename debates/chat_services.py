@@ -34,7 +34,7 @@ def _build_prompt(debate, participant, history, round_number):
     ]
     if history:
         for message in history:
-            lines.append(f"{message.participant.model.display_name}: {message.content[:4000]}")
+            lines.append(f"{message.participant.model.display_name}: {message.content}")
     else:
         lines.append("(no messages yet)")
     lines.append("")
@@ -115,7 +115,7 @@ def _build_judge_prompt(debate, history, labels, evidence):
         if message.participant_id and message.participant:
             ref = f"message:{message.sequence}"
             allowed_refs.append(ref)
-            transcript_lines.append(f"[{ref}] {labels.get(message.participant_id, 'Unknown')}: {message.content[:4000]}")
+            transcript_lines.append(f"[{ref}] {labels.get(message.participant_id, 'Unknown')}: {message.content}")
     evidence_lines = []
     for item in evidence:
         ref = f"evidence:{item.pk}"
@@ -174,7 +174,7 @@ def _collect_model_evidence(debate_id, participants):
             return
         labels = _participant_labels(participants)
         transcript_lines = [
-            f"[message:{message.sequence}] {labels.get(message.participant_id, 'Unknown')}: {message.content[:3000]}"
+            f"[message:{message.sequence}] {labels.get(message.participant_id, 'Unknown')}: {message.content}"
             for message in history if message.participant_id and message.participant
         ]
         transcript = "\n\n".join(transcript_lines)

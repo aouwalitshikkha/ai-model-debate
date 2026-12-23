@@ -16,8 +16,8 @@ def create_debate(request):
             concurrency = int(request.POST.get("max_concurrency", "3"))
         except ValueError:
             concurrency = 3
-        if not question or len(question) > 10000:
-            messages.error(request, "Enter a question between 1 and 10,000 characters.")
+        if not question:
+            messages.error(request, "Enter a question.")
         elif not 2 <= len(selected) <= MAX_PARTICIPANTS:
             messages.error(request, f"Select between 2 and {MAX_PARTICIPANTS} different models.")
         elif not all(value.isascii() and value.isdigit() for value in selected):

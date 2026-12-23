@@ -41,8 +41,8 @@
   <form method="post">{% csrf_token %}
     <section class="panel">
       <label for="question"><strong>Debate topic</strong></label>
-      <textarea id="question" name="question" maxlength="10000" required placeholder="e.g. Which architecture is best for a small real-time app?"></textarea>
-      <p class="muted" style="margin:8px 0 0">Models see the running conversation and reply directly to each other like a group chat.</p>
+      <textarea id="question" name="question" required placeholder="e.g. Which architecture is best for a small real-time app?"></textarea>
+      <p class="muted" style="margin:8px 0 0">Models see the running conversation and reply directly to each other like a group chat. No message-length limit.</p>
     </section>
     <section class="panel">
       <div class="row"><div><strong>Participants</strong><p class="muted" style="margin:4px 0 0">Choose 2–{{ max_models }} models</p></div></div>

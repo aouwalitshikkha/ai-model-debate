@@ -26,8 +26,8 @@ def create_chat(request):
             rounds = int(request.POST.get("chat_rounds", "1"))
         except (TypeError, ValueError):
             rounds = 1
-        if not question or len(question) > 10000:
-            messages.error(request, "Enter a topic between 1 and 10,000 characters.")
+        if not question:
+            messages.error(request, "Enter a topic.")
         elif not 2 <= len(selected) <= MAX_CHAT_MODELS:
             messages.error(request, f"Select between 2 and {MAX_CHAT_MODELS} different models.")
         elif not all(value.isascii() and value.isdigit() for value in selected):
