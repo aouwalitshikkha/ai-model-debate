@@ -1,4 +1,5 @@
 from urllib.parse import urlsplit
+from pathlib import Path
 
 from django.contrib import messages
 from django.db import transaction
@@ -22,6 +23,10 @@ def create_chat(request):
     if request.method == "POST":
         question = request.POST.get("question", "").strip()
         selected = list(dict.fromkeys(request.POST.getlist("models")))
+        workspace_raw = request.POST.get("workspace_dir", "").strip()
+        workspace_path = None
+        if workspace_raw:
+            workspace_path = Path(workspace_raw).expanduser().resolve()
         try:
             rounds = int(request.POST.get("chat_rounds", "1"))
         except (TypeError, ValueError):
@@ -30,6 +35,8 @@ def create_chat(request):
             messages.error(request, "Enter a topic.")
         elif not 2 <= len(selected) <= MAX_CHAT_MODELS:
             messages.error(request, f"Select between 2 and {MAX_CHAT_MODELS} different models.")
+        elif workspace_path is not None and not workspace_path.is_dir():
+            messages.error(request, "The workspace directory does not exist. Enter an existing folder path or leave it blank.")
         elif not all(value.isascii() and value.isdigit() for value in selected):
             messages.error(request, "One or more selected models are no longer available. Refresh the model catalogue.")
         elif not 1 <= rounds <= MAX_CHAT_ROUNDS:
@@ -40,7 +47,11 @@ def create_chat(request):
                 messages.error(request, "One or more selected models are no longer available. Refresh the model catalogue.")
             else:
                 with transaction.atomic():
-                    debate = Debate.objects.create(question=question, kind="chat", status="queued", chat_rounds=rounds, max_concurrency=len(selected))
+                    debate = Debate.objects.create(
+                        question=question, kind="chat", status="queued", chat_rounds=rounds,
+                        max_concurrency=len(selected),
+                        workspace_dir=str(workspace_path) if workspace_path is not None else "",
+                    )
                     for value in selected:
                         DebateParticipant.objects.create(debate=debate, model=chosen[int(value)])
                 start_chat_debate(debate.pk)

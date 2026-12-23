@@ -48,6 +48,12 @@
       <div class="row"><div><strong>Participants</strong><p class="muted" style="margin:4px 0 0">Choose 2–{{ max_models }} models</p></div></div>
       {% if models %}<div class="model-grid">{% for model in models %}<label class="model-card"><input type="checkbox" name="models" value="{{ model.pk }}"><span><span class="model-name">{{ model.display_name }}</span><br><span class="model-id">{{ model.model_id }}</span></span></label>{% endfor %}</div>{% else %}<p class="muted">No models available. Refresh the catalogue in Model manager first.</p>{% endif %}
     </section>
+    <section class="panel">
+      <div class="row"><div><strong>Optional workspace directory</strong><p class="muted" style="margin:4px 0 0">If models need to create files (reports, patches, etc.), they can write only inside this folder.</p></div></div>
+      <label for="workspace_dir" style="display:block;font-size:12px;font-weight:650;color:#3c4b63;margin:10px 0 4px">Directory location (existing folder)</label>
+      <input id="workspace_dir" name="workspace_dir" maxlength="1024" placeholder="e.g. D:\projects\my-repo-notes" style="width:100%;padding:10px 11px;border:1px solid #cfd7e3;border-radius:9px;font:inherit">
+      <p class="muted" style="margin:6px 0 0">Leave blank if models should not write files. The path is required before any file tool is offered.</p>
+    </section>
     <section class="panel row">
       <div class="rounds"><label for="chat_rounds"><strong>Reply rounds after opening</strong></label><select id="chat_rounds" name="chat_rounds">{% for n in "123" %}<option value="{{ n }}"{% if n == "1" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select><p class="muted" style="margin:6px 0 0">Each round gives every model one reply turn.</p></div>
       <button class="btn" type="submit" {% if not models %}disabled{% endif %}>Start chat debate →</button>

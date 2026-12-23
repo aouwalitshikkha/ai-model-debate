@@ -97,9 +97,9 @@ class OpenCodeClient:
         """Use the documented OpenAI-compatible chat endpoint; no automatic POST retry."""
         if max_tokens is None:
             try:
-                max_tokens = max(1, int(os.getenv("OPENCODE_MAX_TOKENS", "16000")))
+                max_tokens = max(1, int(os.getenv("OPENCODE_MAX_TOKENS", "32000")))
             except ValueError:
-                max_tokens = 16000
+                max_tokens = 32000
         if not model_id or len(model_id) > 255:
             raise OpenCodeConfigurationError("Select a valid model from the discovered model list.")
         if not prompt or not prompt.strip():
@@ -147,15 +147,15 @@ class OpenCodeClient:
         except (ValueError, TypeError, IndexError, KeyError) as exc:
             raise OpenCodeResponseError("OpenCode returned a response in an unexpected format.") from exc
 
-    def create_chat_completion_with_tools(self, model_id, prompt, tools, tool_runner, max_tokens=None, session_id=None, max_tool_rounds=4):
+    def create_chat_completion_with_tools(self, model_id, prompt, tools, tool_runner, max_tokens=None, session_id=None, max_tool_rounds=8):
         """Run an OpenAI-compatible chat with tool calls, executing tool_runner(name, args)."""
         if not tools:
             return self.create_chat_completion(model_id, prompt, max_tokens=max_tokens, session_id=session_id)
         if max_tokens is None:
             try:
-                max_tokens = max(1, int(os.getenv("OPENCODE_MAX_TOKENS", "16000")))
+                max_tokens = max(1, int(os.getenv("OPENCODE_MAX_TOKENS", "32000")))
             except ValueError:
-                max_tokens = 16000
+                max_tokens = 32000
         if not model_id or len(model_id) > 255:
             raise OpenCodeConfigurationError("Select a valid model from the discovered model list.")
         if not prompt or not prompt.strip():

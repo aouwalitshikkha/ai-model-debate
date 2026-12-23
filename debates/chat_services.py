@@ -1,13 +1,17 @@
 import json
 import logging
+import re
 import threading
 import time
 from urllib.parse import urlsplit
+from pathlib import Path
+import subprocess
 
 from django.db import close_old_connections, transaction
 from django.utils import timezone
 
-from integrations.mcp import McpSession
+from integrations.mcp import McpSession, discover_servers
+from integrations.workspace import LocalWorkspace
 from integrations.opencode.client import OpenCodeClient
 from integrations.opencode.exceptions import OpenCodeError
 from opencode.models import AvailableModel
@@ -21,6 +25,41 @@ _LOCK = threading.Lock()
 _ACTIVE = set()
 MAX_CHAT_ROUNDS = 3
 MAX_CHAT_MODELS = 6
+GITHUB_URL_RE = re.compile(r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)", re.I)
+GITHUB_READ_TOOLS = {
+    "get_file_contents", "search_code", "list_branches", "list_commits", "get_commit",
+    "list_issues", "issue_read", "search_issues", "list_pull_requests", "pull_request_read",
+    "list_tags", "get_tag", "list_releases", "get_latest_release", "get_release_by_tag",
+    "search_repositories", "get_me",
+}
+
+
+def _github_mcp_server():
+    server = discover_servers().get("github")
+    if not server or server.get("type") != "local" or not server.get("command"):
+        return None
+    # The config token may be stale; prefer the authenticated gh CLI token when present.
+    try:
+        result = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=8, check=False)
+        token = (result.stdout or "").strip()
+        if result.returncode == 0 and token:
+            server = dict(server)
+            environment = dict(server.get("environment") or {})
+            environment["GITHUB_PERSONAL_ACCESS_TOKEN"] = token
+            server["environment"] = environment
+    except Exception:
+        pass
+    return server
+
+
+def _repo_session_for(question):
+    match = GITHUB_URL_RE.search(question or "")
+    if not match:
+        return None
+    server = _github_mcp_server()
+    if not server:
+        return None
+    return McpSession({"github": server}, allowed_tools=GITHUB_READ_TOOLS), match.group(1), match.group(2)
 
 
 def _build_prompt(debate, participant, history, round_number):
@@ -52,6 +91,8 @@ def _build_prompt(debate, participant, history, round_number):
 def _run_chat_message(debate_id, participant_id, round_number, sequence):
     close_old_connections()
     started = time.monotonic()
+    repo_session = None
+    workspace = None
     try:
         debate = Debate.objects.get(pk=debate_id)
         participant = DebateParticipant.objects.select_related("model").get(pk=participant_id)
@@ -62,10 +103,51 @@ def _run_chat_message(debate_id, participant_id, round_number, sequence):
             .select_related("participant__model").order_by("sequence")
         )
         prompt = _build_prompt(debate, participant, history, round_number)
-        result = OpenCodeClient().create_chat_completion(
-            participant.model.model_id, prompt,
-            session_id=f"debate-{debate_id}-participant-{participant_id}",
-        )
+        tools = []
+        tool_instructions = []
+        repo_context = _repo_session_for(debate.question)
+        if repo_context:
+            repo_session, owner, repo = repo_context
+            repo_session.__enter__()
+            repo_tools = repo_session.openai_tools
+            if repo_tools:
+                tools.extend(repo_tools)
+                tool_instructions.append(
+                    f"You have read-only GitHub tools for the repository {owner}/{repo}. "
+                    "Inspect the actual repository files before claiming a bug. Use get_file_contents, search_code, or related read-only tools; "
+                    "cite exact file paths and line numbers/evidence from the files. Never invent repository content and never claim to create issues. "
+                    "Do not end with a plan or narration like 'Let me read...'; either call the next tool immediately or write your complete final debate reply after tool results. "
+                    "You may combine multiple reads in this turn before replying."
+                )
+        if debate.workspace_dir:
+            try:
+                workspace = LocalWorkspace(debate.workspace_dir)
+                tools.extend(workspace.openai_tools())
+                tool_instructions.append(
+                    "You have local filesystem tools scoped to the user-approved directory. "
+                    "You may create or edit files there only when the user's task requires it; use relative paths, "
+                    "and report every created or modified path in your reply. Never write outside that directory."
+                )
+            except Exception:
+                logger.exception("Could not open chat workspace directory (debate_id=%s)", debate_id)
+        if tool_instructions:
+            prompt += "\n\n" + " ".join(tool_instructions) + " Then give your debate reply as plain conversational text."
+        if tools:
+            def run_tool(name, arguments):
+                if name.startswith("filesystem__"):
+                    if workspace is None:
+                        return "No workspace directory is configured."
+                    return workspace.call(name, arguments)
+                return repo_session.call(name, arguments)
+            result = OpenCodeClient().create_chat_completion_with_tools(
+                participant.model.model_id, prompt, tools, run_tool,
+                session_id=f"debate-{debate_id}-participant-{participant_id}",
+            )
+        else:
+            result = OpenCodeClient().create_chat_completion(
+                participant.model.model_id, prompt,
+                session_id=f"debate-{debate_id}-participant-{participant_id}",
+            )
         latency_ms = max(0, int((time.monotonic() - started) * 1000))
         return ChatMessage.objects.create(
             debate=debate, participant=participant, sequence=sequence, round_number=round_number,
@@ -83,6 +165,8 @@ def _run_chat_message(debate_id, participant_id, round_number, sequence):
             status="failed", error_message="Unexpected chat message error. Check the local application log.",
         )
     finally:
+        if repo_session is not None:
+            repo_session.close()
         close_old_connections()
 
 

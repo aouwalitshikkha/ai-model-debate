@@ -9,6 +9,7 @@ class Debate(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft", db_index=True)
     max_concurrency = models.PositiveSmallIntegerField(default=3)
     chat_rounds = models.PositiveSmallIntegerField(default=1)
+    workspace_dir = models.CharField(max_length=1024, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)

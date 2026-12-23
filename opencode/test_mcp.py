@@ -11,6 +11,7 @@ from integrations.mcp import (
     McpSession, McpStdioClient, add_custom_server, discover_servers, enabled_servers,
     set_server_enabled, strip_jsonc,
 )
+from integrations.workspace import LocalToolError, LocalWorkspace
 
 FAKE_SERVER = r'''
 import json, sys
@@ -101,6 +102,25 @@ class McpStdioClientTests(SimpleTestCase):
                 tool = session.openai_tools[0]
                 self.assertEqual(tool["function"]["name"], "fake__echo")
                 self.assertEqual(session.call("fake__echo", {"text": "world"}), "echo:world")
+
+
+class LocalWorkspaceTests(SimpleTestCase):
+    def test_file_tools_stay_inside_workspace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = LocalWorkspace(directory)
+            tool_names = [tool["function"]["name"] for tool in workspace.openai_tools()]
+            self.assertIn("filesystem__write_file", tool_names)
+            result = workspace.call("filesystem__write_file", {"path": "notes/report.md", "content": "hello"})
+            self.assertIn("Wrote 5 characters", result)
+            self.assertEqual((Path(directory) / "notes" / "report.md").read_text(encoding="utf-8"), "hello")
+            self.assertIn("notes/", workspace.call("filesystem__list_directory", {"path": "."}))
+            self.assertEqual(workspace.call("filesystem__read_file", {"path": "notes/report.md"}), "hello")
+            with self.assertRaises(LocalToolError):
+                workspace.call("filesystem__write_file", {"path": "../outside.txt", "content": "no"})
+            with self.assertRaises(LocalToolError):
+                workspace.call("filesystem__read_file", {"path": "C:\\Windows\\win.ini"})
+            with self.assertRaises(LocalToolError):
+                workspace.call("filesystem__write_file", {"path": "/etc/passwd", "content": "no"})
 
 
 class McpSettingsViewTests(SimpleTestCase):

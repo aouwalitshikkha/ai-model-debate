@@ -119,7 +119,7 @@
       <div class="header-text">
         <p class="eyebrow">CHAT DEBATE #{{ debate.pk }}</p>
         <h1>{{ debate.question }}</h1>
-        <div class="chips">{% for participant in participants %}<span class="chip"><span class="dot c{{ forloop.counter0 }}"></span>{{ participant.model.display_name }}</span>{% endfor %}</div>
+        <div class="chips">{% for participant in participants %}<span class="chip"><span class="dot c{{ forloop.counter0 }}"></span>{{ participant.model.display_name }}</span>{% endfor %}{% if debate.workspace_dir %}<span class="chip" title="Approved folder for files created by models">📁 {{ debate.workspace_dir }}</span>{% endif %}</div>
       </div>
     </div>
     <div class="header-actions">

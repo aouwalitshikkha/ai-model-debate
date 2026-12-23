@@ -368,8 +368,9 @@ def _sanitize_tool_name(value):
 class McpSession:
     """Start enabled local MCP servers for one operation and expose combined tools."""
 
-    def __init__(self, servers=None):
+    def __init__(self, servers=None, allowed_tools=None):
         self.servers = servers if servers is not None else enabled_servers()
+        self.allowed_tools = set(allowed_tools) if allowed_tools is not None else None
         self.clients = []
         self.tool_map = {}
         self.openai_tools = []
@@ -385,6 +386,8 @@ class McpSession:
                     if not isinstance(tool, dict) or not tool.get("name"):
                         continue
                     original_name = str(tool["name"])
+                    if self.allowed_tools is not None and original_name not in self.allowed_tools:
+                        continue
                     exposed_name = _sanitize_tool_name(f"{server_name}__{original_name}")
                     suffix = 1
                     while exposed_name in self.tool_map:
