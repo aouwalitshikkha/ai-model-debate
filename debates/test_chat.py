@@ -1,0 +1,140 @@
+from unittest.mock import patch
+
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+
+from integrations.opencode.exceptions import OpenCodeRequestError
+from opencode.models import AvailableModel
+from .models import Debate, DebateParticipant
+from .chat_models import ChatMessage
+from .chat_services import _execute_chat
+
+
+class ChatCreationTests(TestCase):
+    def setUp(self):
+        self.models = [AvailableModel.objects.create(model_id=f"chat-{i}", display_name=f"Chat Model {i}") for i in range(3)]
+
+    @patch("debates.chat_views.start_chat_debate", return_value=True)
+    def test_creates_chat_debate_with_selected_models_and_rounds(self, mocked_start):
+        response = self.client.post(reverse("debates:chat_create"), {
+            "question": "Which database should we use?",
+            "models": [str(self.models[0].pk), str(self.models[2].pk)],
+            "chat_rounds": "2",
+        })
+        debate = Debate.objects.get()
+        self.assertRedirects(response, reverse("debates:chat_detail", args=[debate.pk]))
+        self.assertEqual(debate.kind, "chat")
+        self.assertEqual(debate.chat_rounds, 2)
+        self.assertEqual(list(debate.participants.values_list("model_id", flat=True)), [self.models[0].pk, self.models[2].pk])
+        mocked_start.assert_called_once_with(debate.pk)
+
+    def test_rejects_single_model_and_bad_rounds(self):
+        response = self.client.post(reverse("debates:chat_create"), {"question": "Q", "models": [str(self.models[0].pk)], "chat_rounds": "1"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Debate.objects.count(), 0)
+        response = self.client.post(reverse("debates:chat_create"), {"question": "Q", "models": [str(self.models[0].pk), str(self.models[1].pk)], "chat_rounds": "9"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Debate.objects.count(), 0)
+
+    def test_rejects_malformed_model_ids_without_server_error(self):
+        response = self.client.post(reverse("debates:chat_create"), {"question": "Q", "models": ["bad", "also-bad"], "chat_rounds": "1"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Debate.objects.count(), 0)
+
+
+class ChatExecutionTests(TestCase):
+    def setUp(self):
+        self.model_a = AvailableModel.objects.create(model_id="chat-a", display_name="Model A")
+        self.model_b = AvailableModel.objects.create(model_id="chat-b", display_name="Model B")
+        self.debate = Debate.objects.create(question="Should we ship now?", kind="chat", status="queued", chat_rounds=1)
+        self.participant_a = DebateParticipant.objects.create(debate=self.debate, model=self.model_a)
+        self.participant_b = DebateParticipant.objects.create(debate=self.debate, model=self.model_b)
+
+    @patch("debates.chat_services.OpenCodeClient")
+    def test_models_speak_in_turn_and_see_earlier_messages(self, mocked_client):
+        mocked_client.return_value.create_chat_completion.side_effect = [
+            {"content": "Opening from A", "usage": {"total_tokens": 10}},
+            {"content": "Opening from B", "usage": {"total_tokens": 11}},
+            {"content": "Reply from B", "usage": {"total_tokens": 12}},
+            {"content": "Reply from A", "usage": {"total_tokens": 13}},
+        ]
+        _execute_chat(self.debate.pk)
+        self.debate.refresh_from_db()
+        self.assertEqual(self.debate.status, "completed")
+        messages = list(ChatMessage.objects.filter(debate=self.debate).order_by("sequence"))
+        self.assertEqual([m.sequence for m in messages], [1, 2, 3, 4])
+        self.assertEqual([m.participant_id for m in messages], [self.participant_a.pk, self.participant_b.pk, self.participant_b.pk, self.participant_a.pk])
+        self.assertEqual([m.round_number for m in messages], [0, 0, 1, 1])
+        self.assertEqual([m.content for m in messages], ["Opening from A", "Opening from B", "Reply from B", "Reply from A"])
+        calls = mocked_client.return_value.create_chat_completion.call_args_list
+        self.assertNotIn("Opening from A", calls[0].args[1])
+        self.assertIn("Opening from A", calls[1].args[1])
+        self.assertIn("Opening from A", calls[2].args[1])
+        self.assertIn("Opening from B", calls[2].args[1])
+        self.assertIn("Reply from B", calls[3].args[1])
+        self.assertTrue(all(c.kwargs.get("session_id") for c in calls))
+        self.assertEqual(set(self.debate.participants.values_list("status", flat=True)), {"completed"})
+
+    @patch("debates.chat_services.OpenCodeClient")
+    def test_failed_message_is_preserved_and_debate_is_partial(self, mocked_client):
+        mocked_client.return_value.create_chat_completion.side_effect = [
+            {"content": "Opening from A", "usage": {}},
+            OpenCodeRequestError("Provider unavailable"),
+            {"content": "Reply from B", "usage": {}},
+            {"content": "Reply from A", "usage": {}},
+        ]
+        _execute_chat(self.debate.pk)
+        self.debate.refresh_from_db()
+        self.assertEqual(self.debate.status, "partial")
+        self.assertEqual(ChatMessage.objects.filter(debate=self.debate, status="completed").count(), 3)
+        failed = ChatMessage.objects.get(debate=self.debate, status="failed")
+        self.assertEqual(failed.participant_id, self.participant_b.pk)
+        self.assertIn("Provider unavailable", failed.error_message)
+
+
+class ChatViewTests(TestCase):
+    def setUp(self):
+        self.model = AvailableModel.objects.create(model_id="chat-view", display_name="View Model")
+        self.other = AvailableModel.objects.create(model_id="chat-view-2", display_name="Other Model")
+        self.debate = Debate.objects.create(question="View this chat", kind="chat", status="running", chat_rounds=1)
+        self.participant = DebateParticipant.objects.create(debate=self.debate, model=self.model)
+        DebateParticipant.objects.create(debate=self.debate, model=self.other)
+        ChatMessage.objects.create(debate=self.debate, participant=self.participant, sequence=1, round_number=0, content="Hello <script>alert(1)</script>", status="completed", latency_ms=10)
+
+    def test_chat_detail_renders_escaped_messages_and_polling_script(self):
+        response = self.client.get(reverse("debates:chat_detail", args=[self.debate.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Hello &lt;script&gt;alert(1)&lt;/script&gt;")
+        self.assertNotContains(response, "<script>alert(1)</script>")
+        self.assertContains(response, "debate-chat.js")
+
+    def test_chat_progress_endpoint(self):
+        response = self.client.get(reverse("debates:chat_progress", args=[self.debate.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["message_count"], 1)
+        self.assertEqual(response.json()["total_messages"], 4)
+
+    def test_debate_detail_redirects_to_chat(self):
+        response = self.client.get(reverse("debates:detail", args=[self.debate.pk]))
+        self.assertRedirects(response, reverse("debates:chat_detail", args=[self.debate.pk]))
+
+    def test_cancel_chat_debate(self):
+        response = self.client.post(reverse("debates:chat_cancel", args=[self.debate.pk]))
+        self.assertRedirects(response, reverse("debates:chat_detail", args=[self.debate.pk]))
+        self.debate.refresh_from_db()
+        self.assertEqual(self.debate.status, "cancelled")
+
+
+class ChatRecoveryTests(TestCase):
+    def test_recovery_marks_interrupted_chat_partial_and_preserves_messages(self):
+        model = AvailableModel.objects.create(model_id="chat-recover", display_name="Recover Model")
+        debate = Debate.objects.create(question="Recover chat", kind="chat", status="running", chat_rounds=1)
+        participant = DebateParticipant.objects.create(debate=debate, model=model, status="queued")
+        ChatMessage.objects.create(debate=debate, participant=participant, sequence=1, content="Saved message", status="completed")
+        call_command("recover_interrupted_runs")
+        debate.refresh_from_db()
+        self.assertEqual(debate.status, "partial")
+        self.assertEqual(debate.chat_messages.count(), 1)
+        participant.refresh_from_db()
+        self.assertEqual(participant.status, "completed")

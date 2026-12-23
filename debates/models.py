@@ -4,8 +4,11 @@ from opencode.models import AvailableModel
 class Debate(models.Model):
     STATUS_CHOICES = [(v, v.title()) for v in ("draft", "queued", "running", "completed", "partial", "failed", "cancelled")]
     question = models.TextField()
+    KIND_CHOICES = [("independent", "Independent run"), ("chat", "Chat debate")]
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default="independent", db_index=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft", db_index=True)
     max_concurrency = models.PositiveSmallIntegerField(default=3)
+    chat_rounds = models.PositiveSmallIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -41,3 +44,4 @@ from .structured_models import (  # noqa: E402,F401
     DebateCritique, DebateRebuttal, DebateRevision, DebateExtraction,
 )
 from .judge_models import DebateEvidence, JudgeEvaluation, JudgeScore, FinalDecision  # noqa: E402,F401
+from .chat_models import ChatMessage  # noqa: E402,F401

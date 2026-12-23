@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>New chat debate — DebateCore</title>
+  {% load static %}<link rel="stylesheet" href="{% static 'dashboard/css/app.css' %}">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f1f4f9;color:#1c2433;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    .page{max-width:920px;margin:0 auto;padding:24px 20px 48px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+    .topbar h1{margin:2px 0 0;font-size:26px;letter-spacing:-.02em}
+    .eyebrow{margin:0;color:#6d788c;font-size:11px;font-weight:800;letter-spacing:.12em}
+    .back{color:#315bb5;text-decoration:none;font-size:13px}
+    .panel{background:#fff;border:1px solid #e2e7ef;border-radius:14px;padding:20px;margin:14px 0;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+    .muted{color:#6d788c;font-size:13px}
+    textarea,select{width:100%;padding:11px 12px;border:1px solid #cfd7e3;border-radius:9px;font:inherit;color:inherit;background:#fff}
+    textarea{resize:vertical;min-height:110px}
+    .model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:12px;max-height:310px;overflow:auto;padding:2px}
+    .model-card{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #e1e6ef;border-radius:10px;cursor:pointer;background:#fbfcfe}
+    .model-card:hover{border-color:#b9c5dd;background:#f6f8fd}
+    .model-card input{margin-top:3px;accent-color:#41469b}
+    .model-name{font-weight:650;font-size:13px;line-height:1.25}
+    .model-id{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;color:#7a8598;overflow-wrap:anywhere}
+    .row{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;justify-content:space-between}
+    .rounds{max-width:230px;flex:1}
+    .btn{background:#41469b;color:#fff;border:0;border-radius:9px;padding:11px 18px;font-weight:750;cursor:pointer}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .msg{padding:10px 12px;border-radius:9px;background:#fff1ef;color:#9d332c;margin:8px 0;font-size:13px}
+    .tip{font-size:13px;color:#58657a;background:#eef2fb;border-radius:9px;padding:10px 12px;margin-top:12px}
+  </style>
+</head>
+<body>
+<main class="page">
+  <div class="topbar">
+    <div><p class="eyebrow">INTERACTIVE DEBATE</p><h1>Start a chat debate</h1></div>
+    <a class="back" href="{% url 'dashboard:home' %}">← Dashboard</a>
+  </div>
+  {% for message in messages %}<div class="msg">{{ message }}</div>{% endfor %}
+  <form method="post">{% csrf_token %}
+    <section class="panel">
+      <label for="question"><strong>Debate topic</strong></label>
+      <textarea id="question" name="question" maxlength="10000" required placeholder="e.g. Which architecture is best for a small real-time app?"></textarea>
+      <p class="muted" style="margin:8px 0 0">Models see the running conversation and reply directly to each other like a group chat.</p>
+    </section>
+    <section class="panel">
+      <div class="row"><div><strong>Participants</strong><p class="muted" style="margin:4px 0 0">Choose 2–{{ max_models }} models</p></div></div>
+      {% if models %}<div class="model-grid">{% for model in models %}<label class="model-card"><input type="checkbox" name="models" value="{{ model.pk }}"><span><span class="model-name">{{ model.display_name }}</span><br><span class="model-id">{{ model.model_id }}</span></span></label>{% endfor %}</div>{% else %}<p class="muted">No models available. Refresh the catalogue in Model manager first.</p>{% endif %}
+    </section>
+    <section class="panel row">
+      <div class="rounds"><label for="chat_rounds"><strong>Reply rounds after opening</strong></label><select id="chat_rounds" name="chat_rounds">{% for n in "123" %}<option value="{{ n }}"{% if n == "1" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select><p class="muted" style="margin:6px 0 0">Each round gives every model one reply turn.</p></div>
+      <button class="btn" type="submit" {% if not models %}disabled{% endif %}>Start chat debate →</button>
+    </section>
+    <div class="tip">Tip: 2 models × 1 reply round = 4 messages total (2 openings + 2 replies). Models will chat back and forth automatically.</div>
+  </form>
+</main>
+</body>
+</html>

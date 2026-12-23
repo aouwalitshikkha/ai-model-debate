@@ -1,8 +1,12 @@
 from django.urls import path
-from . import views, structured_views, judge_views, phase5_views
+from . import views, structured_views, judge_views, phase5_views, chat_views
 
 app_name = "debates"
 urlpatterns = [
+    path("debates/chat/new/", chat_views.create_chat, name="chat_create"),
+    path("debates/chat/<int:pk>/progress/", chat_views.chat_progress, name="chat_progress"),
+    path("debates/chat/<int:pk>/cancel/", chat_views.cancel_chat, name="chat_cancel"),
+    path("debates/chat/<int:pk>/", chat_views.chat_detail, name="chat_detail"),
     path("debates/history/", phase5_views.debate_history, name="history"),
     path("debates/evidence/", phase5_views.evidence_explorer, name="evidence"),
     path("debates/judge-room/", phase5_views.judge_room, name="judge_room"),

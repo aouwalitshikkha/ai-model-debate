@@ -15,6 +15,27 @@ class Command(BaseCommand):
         summary = {"debates": 0, "participants": 0, "structured_runs": 0, "rounds": 0, "turns": 0, "judges": 0}
         with transaction.atomic():
             for debate in Debate.objects.filter(status__in=["queued", "running"]).order_by("pk"):
+                if getattr(debate, "kind", "independent") == "chat":
+                    for participant in debate.participants.all():
+                        has_completed = debate.chat_messages.filter(participant=participant, status="completed").exists()
+                        participant.status = "completed" if has_completed else "failed"
+                        participant.error_message = "" if has_completed else "Interrupted by application restart; no completed chat messages were saved."
+                        participant.completed_at = now
+                        participant.save(update_fields=["status", "error_message", "completed_at"])
+                        summary["participants"] += 1
+                    expected = debate.participants.count() * (debate.chat_rounds + 1)
+                    message_count = debate.chat_messages.count()
+                    completed_messages = debate.chat_messages.filter(status="completed").count()
+                    if expected and message_count == expected and completed_messages == expected:
+                        debate.status = "completed"
+                        debate.error_message = ""
+                    else:
+                        debate.status = "partial" if completed_messages else "failed"
+                        debate.error_message = "Chat debate was interrupted by application restart. Saved messages were preserved."
+                    debate.completed_at = now
+                    debate.save(update_fields=["status", "completed_at", "error_message"])
+                    summary["debates"] += 1
+                    continue
                 changed = debate.participants.filter(status__in=["queued", "running"]).update(
                     status="failed", error_message="Interrupted by application restart; this participant was not automatically retried.",
                     completed_at=now,

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ debate.question|truncatechars:42 }} — Chat — DebateCore</title>
+  {% load static %}<link rel="stylesheet" href="{% static 'dashboard/css/app.css' %}">
+  <style>
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0}
+    body{background:#eef1f6;color:#1c2433;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+    .chat-shell{width:100%;max-width:980px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#f7f9fc;border-left:1px solid #e1e6ef;border-right:1px solid #e1e6ef}
+    .chat-header{flex:none;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid #e1e6ef}
+    .header-left{display:flex;gap:12px;align-items:flex-start;min-width:0}
+    .header-text{min-width:0}
+    .back{color:#315bb5;text-decoration:none;font-size:12px;white-space:nowrap;padding-top:4px}
+    .eyebrow{margin:0;color:#6d788c;font-size:10px;font-weight:800;letter-spacing:.13em}
+    h1{margin:2px 0 6px;font-size:17px;line-height:1.3;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .chips{display:flex;gap:6px;flex-wrap:wrap}
+    .chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#46536a;background:#eef2f8;border:1px solid #dfe5ef;border-radius:999px;padding:3px 8px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .dot{width:7px;height:7px;border-radius:50%;flex:none;background:#6b7bd6}
+    .c0{background:#6b7bd6}.c1{background:#e08a4a}.c2{background:#3e9b7a}.c3{background:#b05bb5}.c4{background:#c4a33b}.c5{background:#4d90c9}
+    .header-actions{display:flex;align-items:center;gap:8px;flex:none}
+    .status-pill{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:5px 9px;border-radius:999px;background:#e9edf5;color:#44516a}
+    .status-pill.running,.status-pill.queued{background:#fff4da;color:#8a5b00}
+    .status-pill.completed{background:#e6f7ee;color:#1f6b46}
+    .status-pill.partial{background:#fff0e6;color:#9a5418}
+    .status-pill.failed,.status-pill.cancelled{background:#ffeded;color:#9d332c}
+    .ghost-btn{display:inline-block;border:1px solid #d5ddea;background:#fff;color:#33405a;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:650;text-decoration:none;cursor:pointer;line-height:1.2}
+    .ghost-btn:hover{background:#f3f6fb}
+    .ghost-btn.danger{color:#9d332c;border-color:#eccfcd;background:#fff8f7}
+    form{margin:0}
+    .flash{flex:none;padding:8px 18px;background:#f3f6fd;border-bottom:1px solid #e1e6ef;font-size:12px;color:#3a4860}
+    .chat-window{flex:1;min-height:0;overflow-y:auto;padding:18px 18px 10px;display:flex;flex-direction:column;gap:10px}
+    .empty-state{margin:auto;text-align:center;color:#7a8598;max-width:420px}
+    .empty-state strong{display:block;color:#3a4860;margin-bottom:4px}
+    .msg-row{display:flex;align-items:flex-end;gap:8px;max-width:86%}
+    .msg-row.left{align-self:flex-start}
+    .msg-row.right{align-self:flex-end;flex-direction:row-reverse}
+    .avatar{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+    .bubble-wrap{min-width:0;display:flex;flex-direction:column;gap:3px}
+    .msg-row.right .bubble-wrap{align-items:flex-end}
+    .msg-meta{display:flex;align-items:baseline;gap:6px;font-size:11px;color:#677489;flex-wrap:wrap}
+    .msg-row.right .msg-meta{justify-content:flex-end}
+    .msg-meta strong{color:#31415b;font-size:12px}
+    .msg-meta .mid{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:10px;color:#8b96a8;overflow-wrap:anywhere}
+    .msg-meta em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#8490a5;background:#edf1f7;border-radius:5px;padding:1px 5px}
+    .bubble{background:#fff;border:1px solid #dde4ef;border-radius:14px;border-bottom-left-radius:4px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.55;box-shadow:0 1px 1px rgba(16,24,40,.03)}
+    .msg-row.right .bubble{background:#e8eefe;border-color:#cfdaf9;border-bottom-left-radius:14px;border-bottom-right-radius:4px}
+    .bubble-error{background:#fff3f1;border-color:#f0c9c5;color:#8e352d}
+    .msg-foot{font-size:10px;color:#8b96a8;padding:0 3px}
+    .typing-row{align-self:flex-start}
+    .bubble.typing{display:flex;align-items:center;gap:5px;color:#677489;font-size:12px;padding:9px 12px}
+    .dot-bounce{width:5px;height:5px;border-radius:50%;background:#91a0bb;display:inline-block;animation:bounce 1.1s infinite ease-in-out}
+    .dot-bounce:nth-child(2){animation-delay:.15s}.dot-bounce:nth-child(3){animation-delay:.3s}
+    .typing-text{margin-left:5px}
+    @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.55}30%{transform:translateY(-3px);opacity:1}}
+    .chat-footer{flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 18px;background:#fff;border-top:1px solid #e1e6ef;font-size:11.5px;color:#66748a}
+    .hint{color:#8b96a8;text-align:right}
+    @media (max-width:720px){
+      .chat-header{padding:11px 12px}.chat-shell{border:0}.chat-window{padding:14px 12px 8px}.msg-row{max-width:94%}
+      .chat-footer{padding:8px 12px}.hint{display:none}.eyebrow{display:none}.header-actions{gap:5px}
+      .ghost-btn{padding:6px 8px;font-size:11px}
+    }
+  </style>
+</head>
+<body>
+<main class="chat-shell" id="chat-root" data-progress-url="{% url 'debates:chat_progress' debate.pk %}" data-status="{{ debate.status }}">
+  <header class="chat-header">
+    <div class="header-left">
+      <a class="back" href="{% url 'dashboard:home' %}">←</a>
+      <div class="header-text">
+        <p class="eyebrow">CHAT DEBATE #{{ debate.pk }}</p>
+        <h1>{{ debate.question }}</h1>
+        <div class="chips">{% for participant in participants %}<span class="chip"><span class="dot c{{ forloop.counter0 }}"></span>{{ participant.model.display_name }}</span>{% endfor %}</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="status-pill {{ debate.status }}" id="status-pill">{{ debate.status }}</span>
+      {% if debate.status == "queued" or debate.status == "running" %}
+      <form method="post" action="{% url 'debates:chat_cancel' debate.pk %}">{% csrf_token %}<button class="ghost-btn danger" type="submit">Cancel</button></form>
+      {% endif %}
+      <a class="ghost-btn" href="{% url 'debates:chat_create' %}">＋ New chat</a>
+    </div>
+  </header>
+  {% if messages %}<div class="flash">{% for message in messages %}<div>{{ message }}</div>{% endfor %}</div>{% endif %}
+  <section class="chat-window" id="chat-window" aria-live="polite">
+    {% if not chat_items %}
+    <div class="empty-state"><strong>Starting the conversation…</strong><span>Messages will appear here as each model replies.</span></div>
+    {% endif %}
+    {% for item in chat_items %}
+    <div class="msg-row {{ item.side }}">
+      <div class="avatar c{{ item.color }}">{{ item.message.participant.model.display_name|slice:":1"|upper }}</div>
+      <div class="bubble-wrap">
+        <div class="msg-meta"><strong>{{ item.message.participant.model.display_name }}</strong><span class="mid">{{ item.message.participant.model.model_id }}</span><em>{% if item.message.round_number == 0 %}opening{% else %}round {{ item.message.round_number }}{% endif %}</em></div>
+        {% if item.message.status == "completed" %}
+        <div class="bubble">{{ item.message.content }}</div>
+        <div class="msg-foot">{% if item.message.latency_ms != None %}{{ item.message.latency_ms }} ms{% endif %}{% if item.message.usage.total_tokens %} · {{ item.message.usage.total_tokens }} tokens{% endif %}</div>
+        {% else %}
+        <div class="bubble bubble-error">{{ item.message.error_message|default:"No response was saved." }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    {% if debate.status == "queued" or debate.status == "running" %}
+    <div class="msg-row left typing-row" id="typing-row"><div class="avatar c0">…</div><div class="bubble typing"><span class="dot-bounce"></span><span class="dot-bounce"></span><span class="dot-bounce"></span><span class="typing-text">Waiting for the next model reply…</span></div></div>
+    {% endif %}
+  </section>
+  <footer class="chat-footer">
+    <span id="live-text">{{ debate.status|title }} · {{ completed_count }} / {{ total_messages }} messages</span>
+    <span class="hint">Models reply in turn, seeing the conversation so far.</span>
+  </footer>
+</main>
+<script src="{% static 'debates/js/debate-chat.js' %}" defer></script>
+</body>
+</html>
