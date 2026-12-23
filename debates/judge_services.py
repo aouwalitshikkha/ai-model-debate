@@ -25,12 +25,19 @@ VALID_VERIFICATION = {item[0] for item in DebateEvidence.STATUS_CHOICES}
 
 
 def normalize_rubric(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("Rubric weights must be provided as a mapping.")
     rubric = {}
     for key in DEFAULT_RUBRIC:
+        raw_value = raw.get(key, DEFAULT_RUBRIC[key])
         try:
-            value = int(raw.get(key, DEFAULT_RUBRIC[key]))
+            if isinstance(raw_value, bool):
+                raise ValueError
+            value = int(raw_value)
+            if isinstance(raw_value, float) and not raw_value.is_integer():
+                raise ValueError
         except (TypeError, ValueError):
-            raise ValueError("Rubric weights must be whole numbers.")
+            raise ValueError("Rubric weights must be whole numbers.") from None
         if not 0 <= value <= 100:
             raise ValueError("Each rubric weight must be between 0 and 100.")
         rubric[key] = value

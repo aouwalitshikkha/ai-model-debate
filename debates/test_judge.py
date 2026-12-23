@@ -19,6 +19,13 @@ class RubricTests(TestCase):
         with self.assertRaises(ValueError):
             normalize_rubric(invalid)
 
+    def test_rejects_fractional_rubric_weights(self):
+        invalid = dict(DEFAULT_RUBRIC)
+        invalid["factual_accuracy"] = 24.5
+        invalid["evidence_quality"] = 26.5
+        with self.assertRaises(ValueError):
+            normalize_rubric(invalid)
+
 
 class EvidenceTests(TestCase):
     def setUp(self):
@@ -113,9 +120,11 @@ class JudgeEvaluationTests(TestCase):
     def test_blind_false_discloses_participant_labels(self, client):
         payload = self._judge_payload(("Secret Model A", "Secret Model B"))
         client.return_value.create_chat_completion.return_value = {"content": json.dumps(payload), "usage": {}}
-        run_judge(self.debate, self.judge_model, blind=False)
+        evaluation = run_judge(self.debate, self.judge_model, blind=False)
+        self.assertEqual(evaluation.status, "completed")
         prompt = client.return_value.create_chat_completion.call_args.args[1]
         self.assertIn("Secret Model A", prompt)
+        self.assertIn("Secret Model B", prompt)
 
     @patch("debates.judge_services.OpenCodeClient")
     def test_invalid_transcript_reference_fails_evaluation(self, client):
@@ -167,3 +176,11 @@ class JudgeViewTests(TestCase):
     def test_participant_cannot_be_reused_as_judge(self):
         with self.assertRaises(ValueError):
             run_judge(self.debate, self.model_a, blind=True)
+
+    def test_view_rejects_malformed_judge_model_without_server_error(self):
+        from debates.judge_services import DEFAULT_RUBRIC
+        data = {"evaluator_model": "not-a-number", "blind": "on"}
+        data.update({key: str(value) for key, value in DEFAULT_RUBRIC.items()})
+        response = self.client.post(f"/debates/{self.debate.pk}/judge/", data, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Select a valid independent Judge model.")
