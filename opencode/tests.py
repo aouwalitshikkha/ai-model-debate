@@ -1,3 +1,6 @@
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from django.test import TestCase, override_settings
@@ -5,6 +8,7 @@ from django.urls import reverse
 
 from integrations.opencode.client import OpenCodeClient
 from integrations.opencode.exceptions import OpenCodeAuthenticationError, OpenCodeResponseError
+from .credentials import get_api_key
 from .models import AvailableModel, ModelTestRun
 from .services import refresh_models, run_model_test
 
@@ -63,12 +67,51 @@ class ModelServiceTests(TestCase):
         self.assertEqual(ModelTestRun.objects.count(), 1)
 
 
-@override_settings(OPENCODE_API_KEY="")
+class OpenCodeCredentialTests(TestCase):
+    def test_dashboard_can_save_replace_and_remove_api_key(self):
+        with TemporaryDirectory() as directory, override_settings(BASE_DIR=Path(directory)), patch.dict(os.environ, {"OPENCODE_API_KEY": ""}):
+            response = self.client.post(reverse("opencode:api_key"), {"action": "save", "api_key": "dummy-test-secret"})
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(get_api_key(), "dummy-test-secret")
+            env_file = Path(directory) / ".env"
+            self.assertIn("dummy-test-secret", env_file.read_text(encoding="utf-8"))
+
+            page = self.client.get(reverse("opencode:models"))
+            self.assertEqual(page.status_code, 200)
+            self.assertContains(page, "KEY CONFIGURED")
+            self.assertNotContains(page, "dummy-test-secret")
+
+            response = self.client.post(reverse("opencode:api_key"), {"action": "save", "api_key": "replacement-test-secret"})
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(get_api_key(), "replacement-test-secret")
+            self.assertIn("replacement-test-secret", env_file.read_text(encoding="utf-8"))
+            self.assertNotIn("dummy-test-secret", env_file.read_text(encoding="utf-8"))
+
+            response = self.client.post(reverse("opencode:api_key"), {"action": "remove"})
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(get_api_key(), "")
+            self.assertNotIn("replacement-test-secret", env_file.read_text(encoding="utf-8"))
+
+    def test_blank_api_key_is_rejected(self):
+        with TemporaryDirectory() as directory, override_settings(BASE_DIR=Path(directory)), patch.dict(os.environ, {"OPENCODE_API_KEY": ""}):
+            response = self.client.post(reverse("opencode:api_key"), {"action": "save", "api_key": "   "})
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(get_api_key(), "")
+            self.assertFalse((Path(directory) / ".env").exists())
+
+    def test_unknown_action_does_not_change_key(self):
+        with patch.dict(os.environ, {"OPENCODE_API_KEY": "existing-test-secret"}):
+            response = self.client.post(reverse("opencode:api_key"), {"action": "unknown", "api_key": "new-secret"})
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(get_api_key(), "existing-test-secret")
+
+
 class ModelManagerViewTests(TestCase):
     def test_model_manager_loads_without_api_key(self):
-        response = self.client.get(reverse("opencode:models"))
+        with patch.dict(os.environ, {"OPENCODE_API_KEY": ""}):
+            response = self.client.get(reverse("opencode:models"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No API key detected")
+        self.assertContains(response, "No OpenCode API key is configured")
 
     def test_refresh_requires_post(self):
         response = self.client.get(reverse("opencode:refresh"))
