@@ -1,6 +1,7 @@
 """Small HTTP client for the documented OpenCode Console inference API."""
 import os
 import time
+import uuid
 
 import httpx
 
@@ -13,12 +14,18 @@ from .exceptions import (
 )
 
 DEFAULT_BASE_URL = "https://opencode.ai"
+API_MODES = {
+    "standard": ("/inference/v1/models", "/inference/openai/v1/chat/completions"),
+    "go": ("/inference/go/v1/models", "/inference/go/openai/v1/chat/completions"),
+}
+USER_AGENT = "DebateCore/1.0"
 
 
 class OpenCodeClient:
-    def __init__(self, api_key=None, base_url=None, timeout=None):
+    def __init__(self, api_key=None, base_url=None, timeout=None, api_mode=None):
         self.api_key = (api_key if api_key is not None else os.getenv("OPENCODE_API_KEY", "")).strip()
         self.base_url = (base_url or os.getenv("OPENCODE_BASE_URL", DEFAULT_BASE_URL)).rstrip("/")
+        self.api_mode = (api_mode if api_mode is not None else os.getenv("OPENCODE_API_MODE", "standard")).strip().lower() or "standard"
         try:
             self.timeout = float(timeout or os.getenv("OPENCODE_TIMEOUT_SECONDS", "45"))
         except (TypeError, ValueError) as exc:
@@ -27,12 +34,23 @@ class OpenCodeClient:
             raise OpenCodeConfigurationError("OpenCode API key is not configured. Add OPENCODE_API_KEY to your local .env file.")
         if not self.base_url.startswith("https://"):
             raise OpenCodeConfigurationError("OpenCode base URL must use HTTPS.")
+        if self.api_mode not in API_MODES:
+            raise OpenCodeConfigurationError("OPENCODE_API_MODE must be either standard or go.")
         if self.timeout < 5 or self.timeout > 180:
             raise OpenCodeConfigurationError("OpenCode timeout must be between 5 and 180 seconds.")
+        self.models_path, self.chat_path = API_MODES[self.api_mode]
 
     @staticmethod
-    def _headers(api_key):
-        return {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"}
+    def _headers(api_key, api_mode="standard", session_id=None):
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        }
+        if api_mode == "go":
+            headers["x-opencode-session"] = session_id or f"debatecore-{uuid.uuid4().hex}"
+        return headers
 
     @staticmethod
     def _raise_for_response(response):
@@ -44,11 +62,11 @@ class OpenCodeClient:
             raise OpenCodeRequestError(f"OpenCode returned HTTP {response.status_code}. Check the model, account access, and API status.")
 
     def list_models(self):
-        url = f"{self.base_url}/inference/v1/models"
+        url = f"{self.base_url}{self.models_path}"
         last_error = None
         for attempt in range(3):
             try:
-                response = httpx.get(url, headers=self._headers(self.api_key), timeout=self.timeout)
+                response = httpx.get(url, headers=self._headers(self.api_key, self.api_mode), timeout=self.timeout)
                 if response.status_code >= 500 or response.status_code == 429:
                     if attempt < 2:
                         time.sleep(0.5 * (attempt + 1))
@@ -74,7 +92,7 @@ class OpenCodeClient:
             raise OpenCodeRequestError("Could not retrieve the OpenCode model catalogue.") from last_error
         raise OpenCodeRequestError("Could not retrieve the OpenCode model catalogue.")
 
-    def create_chat_completion(self, model_id, prompt, max_tokens=1200):
+    def create_chat_completion(self, model_id, prompt, max_tokens=1200, session_id=None):
         """Use the documented OpenAI-compatible chat endpoint; no automatic POST retry."""
         if not model_id or len(model_id) > 255:
             raise OpenCodeConfigurationError("Select a valid model from the discovered model list.")
@@ -87,8 +105,8 @@ class OpenCodeClient:
         }
         try:
             response = httpx.post(
-                f"{self.base_url}/inference/openai/v1/chat/completions",
-                headers=self._headers(self.api_key), json=payload, timeout=self.timeout,
+                f"{self.base_url}{self.chat_path}",
+                headers=self._headers(self.api_key, self.api_mode, session_id), json=payload, timeout=self.timeout,
             )
         except (httpx.TimeoutException, httpx.NetworkError) as exc:
             raise OpenCodeRequestError("The OpenCode request timed out or the network connection failed. No automatic retry was made to avoid duplicate usage.") from exc

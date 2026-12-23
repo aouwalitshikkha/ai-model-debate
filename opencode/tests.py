@@ -57,6 +57,26 @@ class OpenCodeClientTests(TestCase):
         with self.assertRaises(OpenCodeResponseError):
             OpenCodeClient(api_key="test-key").list_models()
 
+    @patch("integrations.opencode.client.httpx.get")
+    def test_go_mode_uses_go_catalogue_path(self, mocked_get):
+        mocked_get.return_value = Mock(status_code=200, json=lambda: {"data": [{"id": "m", "type": "chat"}]})
+        OpenCodeClient(api_key="test-key", api_mode="go").list_models()
+        self.assertEqual(mocked_get.call_args.args[0], "https://opencode.ai/inference/go/v1/models")
+
+    @patch("integrations.opencode.client.httpx.post")
+    def test_go_mode_uses_go_chat_path_and_session_header(self, mocked_post):
+        mocked_post.return_value = Mock(status_code=200, json=lambda: {"choices": [{"message": {"content": "ok"}}]})
+        attachment = OpenCodeClient(api_key="test-key", api_mode="go")
+        attachment.create_chat_completion("deepseek-v4.1-flash", "hi", session_id="debate-session-1")
+        self.assertEqual(mocked_post.call_args.args[0], "https://opencode.ai/inference/go/openai/v1/chat/completions")
+        headers = mocked_post.call_args.kwargs["headers"]
+        self.assertEqual(headers["x-opencode-session"], "debate-session-1")
+        self.assertEqual(headers["User-Agent"], "DebateCore/1.0")
+
+    def test_invalid_api_mode_is_rejected(self):
+        with self.assertRaises(OpenCodeConfigurationError):
+            OpenCodeClient(api_key="test-key", api_mode="unknown")
+
 
 class ModelServiceTests(TestCase):
     @patch("opencode.services.OpenCodeClient")
