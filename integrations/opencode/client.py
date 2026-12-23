@@ -212,7 +212,7 @@ class OpenCodeClient:
                             "content": str(result)[:12000],
                         })
                     continue
-                if content.strip():
+                if not tool_calls and content.strip():
                     usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
                     normalized_usage = {
                         key: usage[key] for key in ("prompt_tokens", "completion_tokens", "total_tokens", "cost") if key in usage
@@ -221,19 +221,60 @@ class OpenCodeClient:
                         "content": content, "usage": normalized_usage, "response_id": data.get("id"),
                         "tool_rounds": round_index,
                     }
-                if choice.get("finish_reason") == "length":
-                    raise OpenCodeResponseError(
-                        "OpenCode ran out of output tokens before producing visible text. "
-                        "Increase OPENCODE_MAX_TOKENS or the structured token limit, or use a non-reasoning model."
-                    )
-                if message.get("reasoning_content"):
-                    raise OpenCodeResponseError(
-                        "OpenCode returned reasoning only and no final answer. "
-                        "Increase the token budget or use a non-reasoning model."
-                    )
-                raise OpenCodeResponseError("OpenCode returned no answer text.")
+                # Tool-call limit reached or empty answer: force one final no-tools answer.
+                return self._chat_final_without_tools(model_id, messages, max_tokens, session_id)
             except OpenCodeResponseError:
                 raise
             except (ValueError, TypeError, IndexError, KeyError) as exc:
                 raise OpenCodeResponseError("OpenCode returned a response in an unexpected format.") from exc
         raise OpenCodeResponseError("OpenCode did not produce a final answer after tool calls.")
+
+    def _chat_final_without_tools(self, model_id, messages, max_tokens, session_id):
+        final_messages = list(messages) + [{
+            "role": "user",
+            "content": "Tool phase is over. Do not request any more tools. Using the information you already gathered, write your complete final answer now as plain text.",
+        }]
+        payload = {"model": model_id, "messages": final_messages, "max_tokens": max_tokens}
+        try:
+            response = httpx.post(
+                f"{self.base_url}{self.chat_path}",
+                headers=self._headers(self.api_key, self.api_mode, session_id),
+                json=payload, timeout=self.timeout,
+            )
+        except (httpx.TimeoutException, httpx.NetworkError) as exc:
+            raise OpenCodeRequestError(
+                "The OpenCode request timed out or the network connection failed. No automatic retry was made to avoid duplicate usage."
+            ) from exc
+        self._raise_for_response(response)
+        try:
+            data = response.json()
+            choices = data.get("choices") or [] if isinstance(data, dict) else []
+            choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+            message = choice.get("message", {}) if isinstance(choice.get("message"), dict) else {}
+            content = message.get("content", "")
+            if isinstance(content, list):
+                content = "\n".join(part.get("text", "") for part in content if isinstance(part, dict))
+            if isinstance(content, str) and content.strip():
+                usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+                normalized_usage = {
+                    key: usage[key] for key in ("prompt_tokens", "completion_tokens", "total_tokens", "cost") if key in usage
+                }
+                return {
+                    "content": content, "usage": normalized_usage, "response_id": data.get("id"),
+                    "tool_rounds": -1,
+                }
+            if choice.get("finish_reason") == "length":
+                raise OpenCodeResponseError(
+                    "OpenCode ran out of output tokens before producing visible text. "
+                    "Increase OPENCODE_MAX_TOKENS or use a non-reasoning model."
+                )
+            if message.get("reasoning_content"):
+                raise OpenCodeResponseError(
+                    "OpenCode returned reasoning only and no final answer after tool calls. "
+                    "Increase the token budget or use a non-reasoning model."
+                )
+            raise OpenCodeResponseError("OpenCode returned no answer text after tool calls.")
+        except OpenCodeResponseError:
+            raise
+        except (ValueError, TypeError, IndexError, KeyError) as exc:
+            raise OpenCodeResponseError("OpenCode returned a response in an unexpected format.") from exc
