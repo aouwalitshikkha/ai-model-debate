@@ -4,7 +4,11 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from integrations.opencode.client import OpenCodeClient
-from integrations.opencode.exceptions import OpenCodeAuthenticationError, OpenCodeResponseError
+from integrations.opencode.exceptions import (
+    OpenCodeAuthenticationError,
+    OpenCodeConfigurationError,
+    OpenCodeResponseError,
+)
 from .models import AvailableModel, ModelTestRun
 from .services import refresh_models, run_model_test
 
@@ -43,6 +47,16 @@ class OpenCodeClientTests(TestCase):
         with self.assertRaises(OpenCodeResponseError):
             OpenCodeClient(api_key="test-key").create_chat_completion("model-a", "Hi")
 
+    def test_invalid_timeout_is_configuration_error(self):
+        with self.assertRaises(OpenCodeConfigurationError):
+            OpenCodeClient(api_key="test-key", timeout="not-a-number")
+
+    @patch("integrations.opencode.client.httpx.get")
+    def test_malformed_model_catalogue_json_is_rejected(self, mocked_get):
+        mocked_get.return_value = Mock(status_code=200, json=Mock(side_effect=ValueError("bad json")))
+        with self.assertRaises(OpenCodeResponseError):
+            OpenCodeClient(api_key="test-key").list_models()
+
 
 class ModelServiceTests(TestCase):
     @patch("opencode.services.OpenCodeClient")
@@ -73,3 +87,8 @@ class ModelManagerViewTests(TestCase):
     def test_refresh_requires_post(self):
         response = self.client.get(reverse("opencode:refresh"))
         self.assertEqual(response.status_code, 405)
+
+    def test_invalid_model_id_is_rejected_without_server_error(self):
+        response = self.client.post(reverse("opencode:test"), {"model_id": "not-a-number", "prompt": "Hello"}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Select a valid model from the discovered list.")
