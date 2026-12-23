@@ -18,7 +18,7 @@
       <label for="opencode-api-key"><strong>{% if configured %}Replace API key{% else %}Enter API key{% endif %}</strong></label>
       <input class="field" id="opencode-api-key" type="password" name="api_key" maxlength="4096" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="{% if configured %}Enter a new key to replace the saved key{% else %}Paste your OpenCode Console API key{% endif %}" required>
       <div class="key-actions"><button class="action" type="submit" name="action" value="save">Save API key</button>
-      {% if configured %}<button class="action danger" type="submit" name="action" value="remove" formnovalidate onclick="return confirm('Remove the saved OpenCode API key from this local workspace?')">Remove key</button>{% endif %}</div>
+      {% if configured %}<button class="action danger" type="submit" name="action" value="remove" formnovalidate>Remove key</button>{% endif %}</div>
     </form>
     <div class="security-note">Your key is saved in the local, Git-ignored <code>.env</code> file and activated immediately. It is not stored in SQLite, shown again in the page, or sent to browser JavaScript. Keep this application bound to localhost and never commit your <code>.env</code> file.</div>
   </section>
