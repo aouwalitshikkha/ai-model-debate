@@ -77,6 +77,29 @@ class ChatExecutionTests(TestCase):
         self.assertEqual(set(self.debate.participants.values_list("status", flat=True)), {"completed"})
 
     @patch("debates.chat_services.OpenCodeClient")
+    def test_adds_final_decision_from_independent_judge(self, mocked_client):
+        judge = AvailableModel.objects.create(model_id="chat-judge", display_name="Chat Judge")
+        mocked_client.return_value.create_chat_completion.side_effect = [
+            {"content": "Opening from A", "usage": {}},
+            {"content": "Opening from B", "usage": {}},
+            {"content": "Reply from B", "usage": {}},
+            {"content": "Reply from A", "usage": {}},
+            {"content": "Final decision text", "usage": {"total_tokens": 50}},
+        ]
+        _execute_chat(self.debate.pk)
+        self.debate.refresh_from_db()
+        self.assertEqual(self.debate.status, "completed")
+        decision = ChatMessage.objects.get(debate=self.debate, message_type="decision")
+        self.assertEqual(decision.sequence, 5)
+        self.assertIsNone(decision.participant)
+        self.assertEqual(decision.judge_model, judge)
+        self.assertEqual(decision.content, "Final decision text")
+        calls = mocked_client.return_value.create_chat_completion.call_args_list
+        self.assertEqual(calls[4].args[0], judge.model_id)
+        self.assertIn("Opening from A", calls[4].args[1])
+        self.assertIn("Reply from A", calls[4].args[1])
+
+    @patch("debates.chat_services.OpenCodeClient")
     def test_failed_message_is_preserved_and_debate_is_partial(self, mocked_client):
         mocked_client.return_value.create_chat_completion.side_effect = [
             {"content": "Opening from A", "usage": {}},
@@ -108,6 +131,15 @@ class ChatViewTests(TestCase):
         self.assertContains(response, "Hello &lt;script&gt;alert(1)&lt;/script&gt;")
         self.assertNotContains(response, "<script>alert(1)</script>")
         self.assertContains(response, "debate-chat.js")
+
+    def test_chat_detail_renders_final_decision_card(self):
+        judge = AvailableModel.objects.create(model_id="chat-judge-view", display_name="View Judge")
+        ChatMessage.objects.create(debate=self.debate, judge_model=judge, message_type="decision", sequence=2, content="Final decision: remote work wins with caveats.", status="completed")
+        response = self.client.get(reverse("debates:chat_detail", args=[self.debate.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "FINAL DECISION")
+        self.assertContains(response, "Final decision: remote work wins with caveats.")
+        self.assertContains(response, "View Judge")
 
     def test_chat_progress_endpoint(self):
         response = self.client.get(reverse("debates:chat_progress", args=[self.debate.pk]))

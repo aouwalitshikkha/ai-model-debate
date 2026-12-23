@@ -52,7 +52,7 @@
       <div class="rounds"><label for="chat_rounds"><strong>Reply rounds after opening</strong></label><select id="chat_rounds" name="chat_rounds">{% for n in "123" %}<option value="{{ n }}"{% if n == "1" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select><p class="muted" style="margin:6px 0 0">Each round gives every model one reply turn.</p></div>
       <button class="btn" type="submit" {% if not models %}disabled{% endif %}>Start chat debate →</button>
     </section>
-    <div class="tip">Tip: 2 models × 1 reply round = 4 messages total (2 openings + 2 replies). Models will chat back and forth automatically.</div>
+    <div class="tip">Tip: 2 models × 1 reply round = 4 chat messages. After the conversation, an independent Judge model automatically adds a Final Decision inside the same chat.</div>
   </form>
 </main>
 </body>

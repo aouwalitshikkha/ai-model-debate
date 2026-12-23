@@ -48,6 +48,11 @@
     .bubble{background:#fff;border:1px solid #dde4ef;border-radius:14px;border-bottom-left-radius:4px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.55;box-shadow:0 1px 1px rgba(16,24,40,.03)}
     .msg-row.right .bubble{background:#e8eefe;border-color:#cfdaf9;border-bottom-left-radius:14px;border-bottom-right-radius:4px}
     .bubble-error{background:#fff3f1;border-color:#f0c9c5;color:#8e352d}
+    .decision-card{align-self:stretch;margin:8px 0 4px;background:linear-gradient(135deg,#f2f6ff,#fbfcff);border:1px solid #c8d5f2;border-radius:14px;padding:14px 16px;box-shadow:0 2px 8px rgba(37,64,130,.06)}
+    .decision-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    .decision-badge{font-size:10px;font-weight:850;letter-spacing:.09em;color:#fff;background:#2d4f9e;border-radius:6px;padding:3px 7px}
+    .decision-judge{font-size:11px;color:#5d6b84}
+    .decision-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.6;color:#23314a}
     .msg-foot{font-size:10px;color:#8b96a8;padding:0 3px}
     .typing-row{align-self:flex-start}
     .bubble.typing{display:flex;align-items:center;gap:5px;color:#677489;font-size:12px;padding:9px 12px}
@@ -89,6 +94,12 @@
     <div class="empty-state"><strong>Starting the conversation…</strong><span>Messages will appear here as each model replies.</span></div>
     {% endif %}
     {% for item in chat_items %}
+    {% if item.message.message_type == "decision" %}
+    <div class="decision-card">
+      <div class="decision-head"><span class="decision-badge">FINAL DECISION</span><span class="decision-judge">Independent Judge: {{ item.message.judge_model.display_name|default:"Judge" }}{% if item.message.judge_model %} · {{ item.message.judge_model.model_id }}{% endif %}{% if item.message.latency_ms != None %} · {{ item.message.latency_ms }} ms{% endif %}</span></div>
+      {% if item.message.status == "completed" %}<div class="decision-body">{{ item.message.content }}</div>{% else %}<div class="decision-body" style="color:#8e352d">Final decision failed: {{ item.message.error_message|default:"unknown error" }}</div>{% endif %}
+    </div>
+    {% else %}
     <div class="msg-row {{ item.side }}">
       <div class="avatar c{{ item.color }}">{{ item.message.participant.model.display_name|slice:":1"|upper }}</div>
       <div class="bubble-wrap">
@@ -101,6 +112,7 @@
         {% endif %}
       </div>
     </div>
+    {% endif %}
     {% endfor %}
     {% if debate.status == "queued" or debate.status == "running" %}
     <div class="msg-row left typing-row" id="typing-row"><div class="avatar c0">…</div><div class="bubble typing"><span class="dot-bounce"></span><span class="dot-bounce"></span><span class="dot-bounce"></span><span class="typing-text">Waiting for the next model reply…</span></div></div>
@@ -108,7 +120,7 @@
   </section>
   <footer class="chat-footer">
     <span id="live-text">{{ debate.status|title }} · {{ completed_count }} / {{ total_messages }} messages</span>
-    <span class="hint">Models reply in turn, seeing the conversation so far.</span>
+    <span class="hint">Models reply in turn, then an independent Judge adds a Final Decision here.</span>
   </footer>
 </main>
 <script src="{% static 'debates/js/debate-chat.js' %}" defer></script>

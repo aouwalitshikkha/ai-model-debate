@@ -7,7 +7,7 @@ from django.views.decorators.http import require_GET, require_POST
 from opencode.models import AvailableModel
 from .models import Debate, DebateParticipant
 from .chat_models import ChatMessage
-from .chat_services import MAX_CHAT_MODELS, MAX_CHAT_ROUNDS, cancel_chat_debate, start_chat_debate
+from .chat_services import MAX_CHAT_MODELS, MAX_CHAT_ROUNDS, cancel_chat_debate, judge_model_for, start_chat_debate
 
 
 def create_chat(request):
@@ -49,13 +49,16 @@ def chat_detail(request, pk):
     side_map = {participant.pk: ("right" if index % 2 else "left") for index, participant in enumerate(participants)}
     color_map = {participant.pk: index % 5 for index, participant in enumerate(participants)}
     chat_items = []
-    for message in debate.chat_messages.select_related("participant__model").order_by("sequence"):
-        chat_items.append({
-            "message": message,
-            "side": side_map.get(message.participant_id, "left"),
-            "color": color_map.get(message.participant_id, 0),
-        })
-    total_messages = len(participants) * (debate.chat_rounds + 1)
+    for message in debate.chat_messages.select_related("participant__model", "judge_model").order_by("sequence"):
+        if message.message_type == "decision":
+            chat_items.append({"message": message, "side": "decision", "color": 0})
+        else:
+            chat_items.append({
+                "message": message,
+                "side": side_map.get(message.participant_id, "left"),
+                "color": color_map.get(message.participant_id, 0),
+            })
+    total_messages = len(participants) * (debate.chat_rounds + 1) + (1 if judge_model_for(debate) else 0)
     return render(request, "debates/chat_detail.html", {
         "debate": debate, "participants": participants, "chat_items": chat_items,
         "total_messages": total_messages,
@@ -73,7 +76,7 @@ def chat_progress(request, pk):
         "completed": messages.filter(status="completed").count(),
         "failed": messages.filter(status="failed").count(),
         "last_sequence": messages.order_by("-sequence").values_list("sequence", flat=True).first() or 0,
-        "total_messages": debate.participants.count() * (debate.chat_rounds + 1),
+        "total_messages": debate.participants.count() * (debate.chat_rounds + 1) + (1 if judge_model_for(debate) else 0),
     })
 
 
