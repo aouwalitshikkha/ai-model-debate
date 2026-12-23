@@ -21,7 +21,7 @@ class OpenCodeClient:
         self.base_url = (base_url or os.getenv("OPENCODE_BASE_URL", DEFAULT_BASE_URL)).rstrip("/")
         self.timeout = float(timeout or os.getenv("OPENCODE_TIMEOUT_SECONDS", "45"))
         if not self.api_key:
-            raise OpenCodeConfigurationError("OpenCode API key is not configured. Add OPENCODE_API_KEY to your local .env file.")
+            raise OpenCodeConfigurationError("OpenCode API key is not configured. Add it from the OpenCode connection page in the local dashboard.")
         if not self.base_url.startswith("https://"):
             raise OpenCodeConfigurationError("OpenCode base URL must use HTTPS.")
         if self.timeout < 5 or self.timeout > 180:
