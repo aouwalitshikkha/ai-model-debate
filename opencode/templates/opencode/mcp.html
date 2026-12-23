@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MCP servers — DebateCore</title>
+  {% load static %}<link rel="stylesheet" href="{% static 'dashboard/css/app.css' %}">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f1f4f9;color:#1c2433;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    .page{max-width:960px;margin:0 auto;padding:24px 20px 48px}
+    .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+    .eyebrow{margin:0;color:#6d788c;font-size:11px;font-weight:800;letter-spacing:.12em}
+    h1{margin:2px 0 4px;font-size:24px;letter-spacing:-.02em}
+    .muted{color:#6d788c;font-size:12.5px}
+    a{color:#315bb5;text-decoration:none}
+    .panel{background:#fff;border:1px solid #e2e7ef;border-radius:13px;padding:16px 18px;margin:12px 0;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+    .msg{padding:9px 12px;border-radius:9px;background:#eef3ff;margin:8px 0;font-size:13px;color:#2b416a}
+    .server-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+    .server-name{font-weight:750;font-size:15px}
+    .badge{display:inline-block;font-size:10px;font-weight:750;border-radius:999px;padding:2px 7px;background:#eef1f7;color:#53627b;margin-left:6px}
+    .badge.on{background:#e5f6ed;color:#1f6b46}.badge.off{background:#f0f2f6;color:#6b7689}.badge.custom{background:#f3ecff;color:#6a4bad}.badge.remote{background:#fff4dc;color:#8a5b00}
+    .cmd{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#4b5b72;background:#f5f7fb;border-radius:7px;padding:7px 9px;margin:8px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+    .btn{border:0;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer}
+    .btn.primary{background:#41469b;color:#fff}.btn.green{background:#2d7b66;color:#fff}.btn.ghost{background:#fff;border:1px solid #d5ddea;color:#33405a}.btn.danger{background:#fff;border:1px solid #eccfcd;color:#9d332c}
+    form{margin:0}
+    .info{background:#fff8e8;border:1px solid #f0dfb5;color:#6f5320;border-radius:9px;padding:10px 12px;font-size:12.5px;margin:12px 0}
+    input,textarea,select{padding:9px 10px;border:1px solid #cfd7e3;border-radius:8px;font:inherit;font-size:13px;width:100%;background:#fff;color:inherit}
+    textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+    label{display:block;font-size:12px;font-weight:650;color:#3c4b63;margin:8px 0 4px}
+    details summary{cursor:pointer;font-weight:700;color:#315bb5;font-size:13px}
+    .empty{color:#6d788c;font-size:13px;padding:8px 0}
+  </style>
+</head>
+<body>
+<main class="page">
+  <div class="top">
+    <div><p class="eyebrow">TOOLS / EVIDENCE VERIFICATION</p><h1>MCP servers</h1><p class="muted">Connect your own local MCP servers and optionally enable them so the verifying model can call their tools during evidence cross-checks.</p></div>
+    <a href="{% url 'dashboard:home' %}">← Dashboard</a>
+  </div>
+  {% for message in messages %}<div class="msg">{{ message }}</div>{% endfor %}
+  <div class="info"><strong>How it works:</strong> enabled local MCP tools are offered to the non-provider model during evidence cross-checks. Tool use is recorded by the model's verdict. MCP servers run local commands; only enable servers you trust. Remote MCP servers are listed but not callable in this version. Environment variables are stored locally and never displayed here.</div>
+
+  <section class="panel">
+    <div class="top" style="margin:0 0 6px"><div><strong>Available servers</strong><p class="muted" style="margin:2px 0 0">{{ servers|length }} discovered · {{ enabled_count }} enabled</p></div></div>
+    {% for server in servers %}
+    <div class="panel" style="margin:10px 0;box-shadow:none">
+      <div class="server-head">
+        <div>
+          <span class="server-name">{{ server.name }}</span>
+          <span class="badge {{ server.source|slugify }}">{{ server.source }}</span>
+          {% if server.type == "remote" %}<span class="badge remote">remote · not supported</span>{% endif %}
+          <span class="badge {% if server.enabled %}on{% else %}off{% endif %}">{% if server.enabled %}enabled{% else %}disabled{% endif %}</span>
+        </div>
+      </div>
+      {% if server.type == "local" %}
+      <div class="cmd">{{ server.command|join:" " }}{% if server.cwd %}   (cwd: {{ server.cwd }}){% endif %}</div>
+      {% if server.environment %}<p class="muted">Environment keys configured: {{ server.environment|length }} (values hidden)</p>{% endif %}
+      {% else %}
+      <div class="cmd">{{ server.url }}</div>
+      {% endif %}
+      <div class="actions">
+        {% if server.type == "local" %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="name" value="{{ server.name }}"><input type="hidden" name="enabled" value="{% if server.enabled %}0{% else %}1{% endif %}"><button class="btn {% if server.enabled %}ghost{% else %}green{% endif %}" type="submit">{% if server.enabled %}Disable{% else %}Enable{% endif %}</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="test"><input type="hidden" name="name" value="{{ server.name }}"><button class="btn ghost" type="submit">Test connection</button></form>
+        {% endif %}
+        {% if server.custom %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="name" value="{{ server.name }}"><button class="btn danger" type="submit">Delete custom server</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}<div class="empty">No MCP servers discovered. OpenCode config was not found at the default location, and no custom servers exist yet. Add one below.</div>{% endfor %}
+  </section>
+
+  <section class="panel">
+    <details>
+      <summary>+ Add your own local MCP server</summary>
+      <form method="post" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="add">
+        <label for="mcp-name">Server name</label><input id="mcp-name" name="name" required placeholder="my_server">
+        <label for="mcp-command">Command (JSON array)</label><textarea id="mcp-command" name="command_json" rows="2" required placeholder='["python", "path\\to\\server.py"]'></textarea>
+        <label for="mcp-env">Environment variables (optional JSON object, stored locally; never displayed)</label><textarea id="mcp-env" name="env_json" rows="2" placeholder='{"API_KEY": "..."}'></textarea>
+        <label for="mcp-cwd">Working directory (optional)</label><input id="mcp-cwd" name="cwd" placeholder="D:\path\to\server">
+        <div class="actions"><button class="btn primary" type="submit">Save custom MCP server</button><span class="muted">Saved to git-ignored mcp_servers.json</span></div>
+      </form>
+    </details>
+  </section>
+</main>
+</body>
+</html>

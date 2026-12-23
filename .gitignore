@@ -34,3 +34,7 @@ backups/
 *.sqlite3-wal
 *.sqlite3-shm
 *.log
+
+# Local MCP configuration and preferences
+mcp_servers.json
+mcp_preferences.json

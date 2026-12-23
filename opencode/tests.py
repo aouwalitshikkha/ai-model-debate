@@ -94,6 +94,36 @@ class OpenCodeClientTests(TestCase):
         with self.assertRaisesMessage(OpenCodeResponseError, "reasoning only"):
             OpenCodeClient(api_key="test-key").create_chat_completion("model-a", "Hi")
 
+    @patch("integrations.opencode.client.httpx.post")
+    def test_tool_call_loop_executes_tool_and_returns_final_answer(self, mocked_post):
+        tool_response = Mock(status_code=200, json=lambda: {
+            "choices": [{"finish_reason": "tool_calls", "message": {
+                "role": "assistant", "content": None,
+                "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "fake__echo", "arguments": "{\"text\": \"hi\"}"}}],
+            }}],
+        })
+        final_response = Mock(status_code=200, json=lambda: {
+            "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "Final verdict"}}],
+            "usage": {"total_tokens": 12},
+        })
+        mocked_post.side_effect = [tool_response, final_response]
+        runner = Mock(return_value="echo:hi")
+        client = OpenCodeClient(api_key="test-key", api_mode="go")
+        result = client.create_chat_completion_with_tools(
+            "model-a", "Check this evidence",
+            [{"type": "function", "function": {"name": "fake__echo", "parameters": {"type": "object"}}}],
+            runner, session_id="session-1",
+        )
+        self.assertEqual(result["content"], "Final verdict")
+        self.assertEqual(result["tool_rounds"], 1)
+        runner.assert_called_once_with("fake__echo", {"text": "hi"})
+        self.assertEqual(mocked_post.call_count, 2)
+        first_payload = mocked_post.call_args_list[0].kwargs["json"]
+        self.assertEqual(first_payload["tools"][0]["function"]["name"], "fake__echo")
+        second_payload = mocked_post.call_args_list[1].kwargs["json"]
+        self.assertEqual(second_payload["messages"][-1]["role"], "tool")
+        self.assertEqual(second_payload["messages"][-1]["content"], "echo:hi")
+
 
 class ModelServiceTests(TestCase):
     @patch("opencode.services.OpenCodeClient")

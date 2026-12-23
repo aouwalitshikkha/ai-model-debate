@@ -38,10 +38,13 @@ class ChatEvidence(models.Model):
         ("model_provided", "Model provided (unverified)"),
     ]
     debate = models.ForeignKey("debates.Debate", on_delete=models.CASCADE, related_name="chat_evidence")
+    provided_by = models.ForeignKey("opencode.AvailableModel", on_delete=models.SET_NULL, null=True, blank=True, related_name="provided_chat_evidence")
+    verified_by = models.ForeignKey("opencode.AvailableModel", on_delete=models.SET_NULL, null=True, blank=True, related_name="verified_chat_evidence")
     title = models.CharField(max_length=300)
     source_url = models.URLField(max_length=1000, blank=True)
     excerpt = models.TextField(blank=True)
     note = models.CharField(max_length=500, blank=True)
+    verification_note = models.TextField(blank=True)
     provenance = models.CharField(max_length=30, choices=PROVENANCE_CHOICES, default="user_supplied")
     verification_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="unverified")
     checked_at = models.DateTimeField(null=True, blank=True)

@@ -1,4 +1,5 @@
 """Small HTTP client for the documented OpenCode Console inference API."""
+import json
 import os
 import time
 import uuid
@@ -145,3 +146,94 @@ class OpenCodeClient:
             return {"content": content, "usage": normalized_usage, "response_id": data.get("id")}
         except (ValueError, TypeError, IndexError, KeyError) as exc:
             raise OpenCodeResponseError("OpenCode returned a response in an unexpected format.") from exc
+
+    def create_chat_completion_with_tools(self, model_id, prompt, tools, tool_runner, max_tokens=None, session_id=None, max_tool_rounds=4):
+        """Run an OpenAI-compatible chat with tool calls, executing tool_runner(name, args)."""
+        if not tools:
+            return self.create_chat_completion(model_id, prompt, max_tokens=max_tokens, session_id=session_id)
+        if max_tokens is None:
+            try:
+                max_tokens = max(1, int(os.getenv("OPENCODE_MAX_TOKENS", "16000")))
+            except ValueError:
+                max_tokens = 16000
+        if not model_id or len(model_id) > 255:
+            raise OpenCodeConfigurationError("Select a valid model from the discovered model list.")
+        if not prompt or not prompt.strip():
+            raise OpenCodeConfigurationError("Enter a prompt before testing a model.")
+        messages = [{"role": "user", "content": prompt.strip()}]
+        for round_index in range(max_tool_rounds + 1):
+            payload = {
+                "model": model_id, "messages": messages, "max_tokens": max_tokens,
+                "tools": tools, "tool_choice": "auto",
+            }
+            try:
+                response = httpx.post(
+                    f"{self.base_url}{self.chat_path}",
+                    headers=self._headers(self.api_key, self.api_mode, session_id),
+                    json=payload, timeout=self.timeout,
+                )
+            except (httpx.TimeoutException, httpx.NetworkError) as exc:
+                raise OpenCodeRequestError(
+                    "The OpenCode request timed out or the network connection failed. No automatic retry was made to avoid duplicate usage."
+                ) from exc
+            self._raise_for_response(response)
+            try:
+                data = response.json()
+                if not isinstance(data, dict):
+                    raise ValueError("Response body is not an object")
+                choices = data.get("choices") or []
+                choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+                message = choice.get("message", {}) if isinstance(choice.get("message"), dict) else {}
+                content = message.get("content", "")
+                if isinstance(content, list):
+                    content = "\n".join(part.get("text", "") for part in content if isinstance(part, dict))
+                content = content if isinstance(content, str) else ""
+                tool_calls = message.get("tool_calls") if isinstance(message.get("tool_calls"), list) else []
+                if tool_calls and round_index < max_tool_rounds:
+                    messages.append({"role": "assistant", "content": content or None, "tool_calls": tool_calls})
+                    for call in tool_calls[:8]:
+                        if not isinstance(call, dict):
+                            continue
+                        function = call.get("function") if isinstance(call.get("function"), dict) else {}
+                        name = str(function.get("name") or "")
+                        raw_arguments = function.get("arguments")
+                        try:
+                            arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
+                        except ValueError:
+                            arguments = {}
+                        if not isinstance(arguments, dict):
+                            arguments = {}
+                        try:
+                            result = tool_runner(name, arguments)
+                        except Exception as exc:
+                            result = f"Tool error: {exc}"
+                        messages.append({
+                            "role": "tool", "tool_call_id": str(call.get("id") or ""),
+                            "content": str(result)[:12000],
+                        })
+                    continue
+                if content.strip():
+                    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+                    normalized_usage = {
+                        key: usage[key] for key in ("prompt_tokens", "completion_tokens", "total_tokens", "cost") if key in usage
+                    }
+                    return {
+                        "content": content, "usage": normalized_usage, "response_id": data.get("id"),
+                        "tool_rounds": round_index,
+                    }
+                if choice.get("finish_reason") == "length":
+                    raise OpenCodeResponseError(
+                        "OpenCode ran out of output tokens before producing visible text. "
+                        "Increase OPENCODE_MAX_TOKENS or the structured token limit, or use a non-reasoning model."
+                    )
+                if message.get("reasoning_content"):
+                    raise OpenCodeResponseError(
+                        "OpenCode returned reasoning only and no final answer. "
+                        "Increase the token budget or use a non-reasoning model."
+                    )
+                raise OpenCodeResponseError("OpenCode returned no answer text.")
+            except OpenCodeResponseError:
+                raise
+            except (ValueError, TypeError, IndexError, KeyError) as exc:
+                raise OpenCodeResponseError("OpenCode returned a response in an unexpected format.") from exc
+        raise OpenCodeResponseError("OpenCode did not produce a final answer after tool calls.")

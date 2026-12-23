@@ -9,7 +9,7 @@ from integrations.opencode.exceptions import OpenCodeRequestError
 from opencode.models import AvailableModel
 from .models import Debate, DebateParticipant
 from .chat_models import ChatEvidence, ChatMessage
-from .chat_services import _execute_chat
+from .chat_services import _collect_model_evidence, _execute_chat, _verify_model_evidence
 from .judge_models import FinalDecision, JudgeEvaluation, JudgeScore
 from .judge_services import DEFAULT_RUBRIC
 
@@ -101,8 +101,10 @@ class ChatExecutionTests(TestCase):
             ],
         }
 
+    @patch("debates.chat_services._verify_model_evidence", return_value=None)
+    @patch("debates.chat_services._collect_model_evidence", return_value=None)
     @patch("debates.chat_services.OpenCodeClient")
-    def test_adds_final_decision_from_independent_judge(self, mocked_client):
+    def test_adds_final_decision_from_independent_judge(self, mocked_client, mocked_collect, mocked_verify):
         judge = AvailableModel.objects.create(model_id="chat-judge", display_name="Chat Judge")
         mocked_client.return_value.create_chat_completion.side_effect = [
             {"content": "Opening from A", "usage": {}},
@@ -126,14 +128,55 @@ class ChatExecutionTests(TestCase):
         final_decision = FinalDecision.objects.get(evaluation=evaluation)
         self.assertEqual(final_decision.outcome, "qualified_consensus")
         self.assertEqual(final_decision.supporting_arguments, ["Strong argument one"])
-        model_evidence = list(ChatEvidence.objects.filter(debate=self.debate, provenance="model_provided"))
-        self.assertEqual(len(model_evidence), 2)
-        self.assertTrue(all(item.verification_status == "unverified" for item in model_evidence))
-        self.assertEqual(model_evidence[1].source_url, "")
+        self.assertFalse(ChatEvidence.objects.filter(debate=self.debate).exists())
+        mocked_collect.assert_called_once()
+        mocked_verify.assert_called_once()
         calls = mocked_client.return_value.create_chat_completion.call_args_list
         self.assertEqual(calls[4].args[0], judge.model_id)
         self.assertIn("Opening from A", calls[4].args[1])
         self.assertIn("Reply from A", calls[4].args[1])
+
+    @patch("debates.chat_services.McpSession")
+    @patch("debates.chat_services.OpenCodeClient")
+    def test_collects_and_cross_verifies_model_evidence_with_another_model(self, mocked_client, mocked_session):
+        mocked_session.return_value.openai_tools = []
+        evidence_payload_a = {"evidence": [
+            {"title": "Study A", "url": "https://example.com/a", "excerpt": "Study excerpt", "note": "Supports A"},
+            {"title": "Unsafe URL source", "url": "javascript:alert(1)", "excerpt": "Bad", "note": "Bad link"},
+        ]}
+        evidence_payload_b = {"evidence": [
+            {"title": "Study B", "url": "", "excerpt": "Report excerpt", "note": "Supports B"},
+        ]}
+        mocked_client.return_value.create_chat_completion.side_effect = [
+            {"content": json.dumps(evidence_payload_a), "usage": {}},
+            {"content": json.dumps(evidence_payload_b), "usage": {}},
+        ]
+        ChatMessage.objects.create(debate=self.debate, participant=self.participant_a, sequence=1, message_type="debate", content="My argument A", status="completed")
+        participants = list(self.debate.participants.select_related("model").order_by("id"))
+        _collect_model_evidence(self.debate.pk, participants)
+        evidence_items = list(ChatEvidence.objects.filter(debate=self.debate).order_by("id"))
+        self.assertEqual(len(evidence_items), 3)
+        self.assertEqual(evidence_items[0].provided_by, self.model_a)
+        self.assertEqual(evidence_items[2].provided_by, self.model_b)
+        self.assertEqual(evidence_items[1].source_url, "")
+        self.assertTrue(all(item.verification_status == "unverified" and item.provenance == "model_provided" for item in evidence_items))
+
+        mocked_client.return_value.create_chat_completion.side_effect = [
+            {"content": json.dumps({"verdict": "supports", "explanation": "Plausible from general knowledge."}), "usage": {}},
+            {"content": json.dumps({"verdict": "insufficient", "explanation": "Unsafe and unsupported link."}), "usage": {}},
+            {"content": json.dumps({"verdict": "contradicts", "explanation": "Undermines the argument."}), "usage": {}},
+        ]
+        _verify_model_evidence(self.debate.pk, participants)
+        evidence_items = list(ChatEvidence.objects.filter(debate=self.debate).order_by("id"))
+        self.assertEqual(evidence_items[0].verification_status, "supports")
+        self.assertEqual(evidence_items[0].verified_by, self.model_b)
+        self.assertIn("Plausible", evidence_items[0].verification_note)
+        self.assertEqual(evidence_items[1].verification_status, "insufficient")
+        self.assertEqual(evidence_items[2].verification_status, "contradicts")
+        self.assertEqual(evidence_items[2].verified_by, self.model_a)
+        prompts = [call.args[1] for call in mocked_client.return_value.create_chat_completion.call_args_list[-3:]]
+        self.assertTrue(all("do NOT have web access" in prompt for prompt in prompts))
+        self.assertTrue(all("Study A" in prompt or "Unsafe URL" in prompt or "Study B" in prompt for prompt in prompts))
 
     @patch("debates.chat_services.OpenCodeClient")
     def test_failed_message_is_preserved_and_debate_is_partial(self, mocked_client):

@@ -12,6 +12,8 @@
     scrollToLatest();
     window.requestAnimationFrame(scrollToLatest);
   });
+  window.setTimeout(scrollToLatest, 150);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scrollToLatest);
 
   const endpoint = root.dataset.progressUrl;
   const initialStatus = root.dataset.status || "";

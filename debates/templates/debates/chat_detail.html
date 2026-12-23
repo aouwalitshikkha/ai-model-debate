@@ -82,6 +82,8 @@
     .evidence-status.supports{background:#e5f6ed;color:#1f6b46}.evidence-status.contradicts{background:#ffeded;color:#9d332c}.evidence-status.insufficient{background:#fff4dc;color:#8a5b00}
     .prov{font-size:10px;color:#7a879b;background:#f1f4fa;border-radius:5px;padding:1px 5px}
     .prov.model_provided{background:#f3ecff;color:#6a4bad}
+    .prov.verified{background:#e5f6ed;color:#1f6b46}
+    .crosscheck{margin:4px 0 0;font-size:11.5px;color:#5d6b84;background:#f6f8fc;border-radius:6px;padding:4px 7px}
     .evidence-item p{margin:4px 0 0;font-size:12.5px;line-height:1.45}
     .evidence-links{display:flex;gap:10px;align-items:center;margin-top:4px;font-size:11px}
     .evidence-links a{color:#315bb5}
@@ -180,15 +182,16 @@
       </details>
       {% endif %}
       <div class="evidence-block">
-        <div class="evidence-head"><h4>Evidence ledger ({{ chat_evidence|length }})</h4><span class="muted">Model-provided items are unverified suggestions.</span></div>
+        <div class="evidence-head"><h4>Evidence ledger ({{ chat_evidence|length }})</h4><span class="muted">Model-proposed evidence is cross-checked by another participant model — model assessment only, not web verification.</span></div>
         {% for evidence in chat_evidence %}
         <div class="evidence-item">
-          <div class="evidence-top"><strong>{{ evidence.title }}</strong><span class="evidence-status {{ evidence.verification_status }}">{{ evidence.get_verification_status_display }}</span><span class="prov {{ evidence.provenance }}">{{ evidence.get_provenance_display }}</span></div>
+          <div class="evidence-top"><strong>{{ evidence.title }}</strong><span class="evidence-status {{ evidence.verification_status }}">{{ evidence.get_verification_status_display }}</span>{% if evidence.provenance == "model_provided" and evidence.provided_by %}<span class="prov model_provided">Proposed by {{ evidence.provided_by.display_name }}</span>{% else %}<span class="prov {{ evidence.provenance }}">{{ evidence.get_provenance_display }}</span>{% endif %}</div>
           {% if evidence.excerpt %}<p>{{ evidence.excerpt }}</p>{% endif %}
           {% if evidence.note %}<p class="muted">{{ evidence.note }}</p>{% endif %}
-          <div class="evidence-links">{% if evidence.source_url %}<a href="{{ evidence.source_url }}" target="_blank" rel="noopener noreferrer">Open source</a>{% endif %}{% if evidence.checked_at %}<span class="muted">Checked {{ evidence.checked_at|date:"Y-m-d H:i" }}</span>{% endif %}</div>
+          {% if evidence.provenance == "model_provided" %}<div class="crosscheck">{% if evidence.verified_by %}<strong>Cross-checked by {{ evidence.verified_by.display_name }}</strong>{% if evidence.checked_at %} · {{ evidence.checked_at|date:"Y-m-d H:i" }}{% endif %}{% if evidence.verification_note %} — {{ evidence.verification_note }}{% endif %}{% else %}Not yet cross-checked{% if evidence.verification_note %} — {{ evidence.verification_note }}{% endif %}{% endif %}</div>{% endif %}
+          <div class="evidence-links">{% if evidence.source_url %}<a href="{{ evidence.source_url }}" target="_blank" rel="noopener noreferrer">Open source</a>{% endif %}{% if evidence.checked_at and evidence.provenance != "model_provided" %}<span class="muted">Checked {{ evidence.checked_at|date:"Y-m-d H:i" }}</span>{% endif %}</div>
         </div>
-        {% empty %}<p class="muted">No evidence records yet. Add one below, or re-run the Judge to collect model-provided evidence suggestions.</p>{% endfor %}
+        {% empty %}<p class="muted">No evidence records yet. Add one below, or re-run the Judge to collect model-proposed evidence.</p>{% endfor %}
         <details class="decision-details">
           <summary>+ Add evidence record</summary>
           <form method="post" action="{% url 'debates:chat_evidence' debate.pk %}" class="evidence-form">{% csrf_token %}
@@ -223,6 +226,6 @@
     <span class="hint">Models reply in turn, then an independent Judge adds a Final Decision here.</span>
   </footer>
 </main>
-<script src="{% static 'debates/js/debate-chat.js' %}" defer></script>
+<script src="{% static 'debates/js/debate-chat.js' %}?v=2" defer></script>
 </body>
 </html>
