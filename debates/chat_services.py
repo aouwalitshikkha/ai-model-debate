@@ -339,7 +339,9 @@ def _verify_model_evidence(debate_id, participants):
                 f"Title: {evidence.title}\nURL: {evidence.source_url or '(none)'}\n"
                 f"Excerpt: {evidence.excerpt[:1500] or '(none)'}\nProvider note: {evidence.note[:500] or '(none)'}\n\n"
             )
-            if tools:
+            has_web_source = bool(evidence.source_url and evidence.source_url.lower().startswith(("http://", "https://")))
+            use_tools = bool(tools and has_web_source)
+            if use_tools:
                 prompt += (
                     "You may use the provided tools to fetch the source URL or check the claim when useful. "
                     "Call tools only when needed, then return the final JSON verdict.\n"
@@ -352,7 +354,7 @@ def _verify_model_evidence(debate_id, participants):
             )
             try:
                 client = OpenCodeClient()
-                if tools:
+                if use_tools:
                     result = client.create_chat_completion_with_tools(
                         verifier.model.model_id, prompt, tools, session.call,
                         session_id=f"debate-{debate_id}-verify-{evidence.pk}",
