@@ -1,10 +1,10 @@
 from django.contrib import messages
-from django.conf import settings
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from integrations.opencode.client import OpenCodeClient
 from integrations.opencode.exceptions import OpenCodeError
+from .credentials import clear_api_key, get_api_key, save_api_key
 from .models import AvailableModel, ModelTestRun
 from .services import refresh_models, run_model_test
 
@@ -12,9 +12,30 @@ from .services import refresh_models, run_model_test
 def model_manager(request):
     return render(request, "opencode/models.html", {
         "models": AvailableModel.objects.filter(enabled=True),
-        "configured": bool(settings.OPENCODE_API_KEY),
+        "configured": bool(get_api_key()),
         "recent_tests": ModelTestRun.objects.select_related("model")[:5],
     })
+
+
+@require_POST
+def update_api_key(request):
+    action = request.POST.get("action", "save")
+    if action == "remove":
+        clear_api_key()
+        messages.success(request, "OpenCode API key removed from this local workspace.")
+        return redirect("opencode:models")
+
+    if action != "save":
+        messages.error(request, "Choose a valid API-key action.")
+        return redirect("opencode:models")
+
+    try:
+        save_api_key(request.POST.get("api_key", ""))
+    except (OSError, ValueError):
+        messages.error(request, "The API key could not be saved. Check the local .env file permissions and try again.")
+    else:
+        messages.success(request, "OpenCode API key saved. You can now refresh the model catalogue.")
+    return redirect("opencode:models")
 
 
 @require_POST
