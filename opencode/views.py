@@ -31,7 +31,11 @@ def refresh_model_list(request):
 
 @require_POST
 def test_model(request):
-    model = get_object_or_404(AvailableModel, pk=request.POST.get("model_id"), enabled=True)
+    model_id = request.POST.get("model_id", "")
+    if not model_id.isdigit():
+        messages.error(request, "Select a valid model from the discovered list.")
+        return redirect("opencode:models")
+    model = get_object_or_404(AvailableModel, pk=model_id, enabled=True)
     prompt = request.POST.get("prompt", "").strip()
     if not prompt or len(prompt) > 4000:
         messages.error(request, "Enter a prompt between 1 and 4,000 characters.")
