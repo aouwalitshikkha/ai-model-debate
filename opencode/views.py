@@ -21,8 +21,12 @@ def model_manager(request):
 def update_api_key(request):
     action = request.POST.get("action", "save")
     if action == "remove":
-        clear_api_key()
-        messages.success(request, "OpenCode API key removed from this local workspace.")
+        try:
+            clear_api_key()
+        except OSError:
+            messages.error(request, "The OpenCode API key could not be removed. Check the local .env file permissions and try again.")
+        else:
+            messages.success(request, "OpenCode API key removed from this local workspace.")
         return redirect("opencode:models")
 
     if action != "save":
