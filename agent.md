@@ -168,7 +168,8 @@ Requirements:
 - Handle unavailable models, unsupported capabilities, rate limits, timeouts, authentication failures, malformed responses, and provider errors.
 - Use bounded retries with backoff only for retryable failures.
 - Support cancellation and partial failure without losing successful participant responses.
-- Store credentials in environment variables or a local secrets mechanism excluded from Git. Never expose secrets to browser JavaScript, logs, exports, or source control.
+- Provide a dashboard UI to enter, replace, and remove the OpenCode API key without requiring manual `.env` editing.
+- Store credentials in the Git-ignored local `.env` file or another local secrets mechanism. Never store API secrets in SQLite or expose them to browser JavaScript, templates, logs, exports, or source control. The dashboard credential field must be write-only.
 - Do not assume streaming, tools, JSON mode, or context size unless confirmed by reliable API metadata or documentation.
 - Add mocked integration tests so most tests do not consume paid API usage.
 - Include a manual, opt-in smoke test that makes a real API call.
@@ -240,7 +241,7 @@ Use appropriate foreign keys, indexes, constraints, and JSON fields. Never store
 1. Overview: recent debates, model availability, usage, and quick actions.
 2. New Debate: question, context, model selection, rounds, limits, and advanced settings.
 3. Live Debate Room: participant responses, current stage, round progress, status, and errors.
-4. Model Manager: discovered OpenCode models, refresh action, metadata, and availability.
+4. Model Manager: OpenCode credential entry/rotation/removal, discovered models, refresh action, metadata, and availability.
 5. Judge Room: rubric, scores, explanations, and decision.
 6. Evidence Explorer: claims, evidence, source links, and verification status.
 7. Debate History: search, filter, reopen, and export past debates.
