@@ -53,6 +53,46 @@
     .decision-badge{font-size:10px;font-weight:850;letter-spacing:.09em;color:#fff;background:#2d4f9e;border-radius:6px;padding:3px 7px}
     .decision-judge{font-size:11px;color:#5d6b84}
     .decision-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.6;color:#23314a}
+    .verdict-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}
+    .outcome-pill{background:#1f6b46;color:#fff;font-size:11px;font-weight:750;border-radius:999px;padding:3px 9px}
+    .score-pill{background:#fff;border:1px solid #d4def2;border-radius:999px;padding:3px 8px;font-size:11px;color:#40506b}
+    .decision-section{margin:9px 0}
+    .decision-section h3,.decision-section h4{margin:0 0 4px;font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:#4b5d7c}
+    .decision-section p{margin:4px 0;font-size:13px;line-height:1.55}
+    .decision-lead{font-weight:600;color:#1d2c48}
+    .decision-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:8px 0}
+    .decision-col{background:rgba(255,255,255,.72);border:1px solid #dbe4f4;border-radius:10px;padding:9px 11px}
+    .decision-col h4{margin:0 0 4px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#4b5d7c}
+    .decision-col ul{margin:0;padding-left:17px;font-size:12.5px;line-height:1.5}
+    .decision-details{margin:9px 0;border-top:1px dashed #cdd9ee;padding-top:8px}
+    .decision-details summary{cursor:pointer;font-size:12px;font-weight:700;color:#315bb5;list-style:none}
+    .decision-details summary::-webkit-details-marker{display:none}
+    .decision-details summary:before{content:"▸ ";color:#7a8bab}.decision-details[open] summary:before{content:"▾ "}
+    .score-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin-top:8px}
+    .score-item{background:#fff;border:1px solid #e0e7f2;border-radius:8px;padding:8px 9px}
+    .score-top{display:flex;flex-wrap:wrap;gap:5px;align-items:baseline;font-size:11px;color:#5d6b84}
+    .score-top strong{color:#2a3a55}.score-top em{margin-left:auto;font-style:normal;font-weight:700;color:#315bb5}
+    .score-item p{margin:4px 0 0;font-size:12px;line-height:1.45}
+    .evidence-block{margin-top:10px;border-top:1px dashed #cdd9ee;padding-top:10px}
+    .evidence-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+    .evidence-head h4{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#4b5d7c}
+    .evidence-item{background:#fff;border:1px solid #e0e7f2;border-radius:9px;padding:8px 10px;margin:6px 0}
+    .evidence-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px}
+    .evidence-status{font-size:10px;font-weight:750;border-radius:999px;padding:2px 6px;background:#eef1f7;color:#53627b}
+    .evidence-status.supports{background:#e5f6ed;color:#1f6b46}.evidence-status.contradicts{background:#ffeded;color:#9d332c}.evidence-status.insufficient{background:#fff4dc;color:#8a5b00}
+    .prov{font-size:10px;color:#7a879b;background:#f1f4fa;border-radius:5px;padding:1px 5px}
+    .prov.model_provided{background:#f3ecff;color:#6a4bad}
+    .evidence-item p{margin:4px 0 0;font-size:12.5px;line-height:1.45}
+    .evidence-links{display:flex;gap:10px;align-items:center;margin-top:4px;font-size:11px}
+    .evidence-links a{color:#315bb5}
+    .evidence-form{display:grid;gap:6px;margin-top:8px}
+    .evidence-form input,.evidence-form textarea,.evidence-form select{padding:7px 9px;border:1px solid #cfd9e9;border-radius:7px;font:inherit;font-size:12px;background:#fff;color:inherit}
+    .evidence-form-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
+    .mini-btn{background:#315bb5;color:#fff;border:0;border-radius:7px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+    .mini-btn:hover{background:#274c9c}
+    .rerun-form{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px dashed #cdd9ee}
+    .muted{color:#6d788c;font-size:11.5px}
+    @media (max-width:720px){.decision-card{padding:11px 12px}.decision-grid{grid-template-columns:1fr}}
     .msg-foot{font-size:10px;color:#8b96a8;padding:0 3px}
     .typing-row{align-self:flex-start}
     .bubble.typing{display:flex;align-items:center;gap:5px;color:#677489;font-size:12px;padding:9px 12px}
@@ -94,12 +134,7 @@
     <div class="empty-state"><strong>Starting the conversation…</strong><span>Messages will appear here as each model replies.</span></div>
     {% endif %}
     {% for item in chat_items %}
-    {% if item.message.message_type == "decision" %}
-    <div class="decision-card">
-      <div class="decision-head"><span class="decision-badge">FINAL DECISION</span><span class="decision-judge">Independent Judge: {{ item.message.judge_model.display_name|default:"Judge" }}{% if item.message.judge_model %} · {{ item.message.judge_model.model_id }}{% endif %}{% if item.message.latency_ms != None %} · {{ item.message.latency_ms }} ms{% endif %}</span></div>
-      {% if item.message.status == "completed" %}<div class="decision-body">{{ item.message.content }}</div>{% else %}<div class="decision-body" style="color:#8e352d">Final decision failed: {{ item.message.error_message|default:"unknown error" }}</div>{% endif %}
-    </div>
-    {% else %}
+    {% if item.message.message_type == "debate" %}
     <div class="msg-row {{ item.side }}">
       <div class="avatar c{{ item.color }}">{{ item.message.participant.model.display_name|slice:":1"|upper }}</div>
       <div class="bubble-wrap">
@@ -114,6 +149,71 @@
     </div>
     {% endif %}
     {% endfor %}
+    {% if judge_evaluation %}
+    <div class="decision-card">
+      <div class="decision-head">
+        <span class="decision-badge">{% if judge_evaluation.status == "completed" %}FINAL JUDGEMENT{% else %}JUDGEMENT FAILED{% endif %}</span>
+        <span class="decision-judge">Independent Judge: {{ judge_evaluation.evaluator_model.display_name }} · {{ judge_evaluation.evaluator_model.model_id }}{% if judge_evaluation.latency_ms != None %} · {{ judge_evaluation.latency_ms }} ms{% endif %}</span>
+      </div>
+      {% if judge_evaluation.status != "completed" %}
+      <div class="decision-body" style="color:#8e352d">{{ judge_evaluation.error_message|default:"Judge evaluation failed." }}</div>
+      {% elif final_decision %}
+      <div class="verdict-row"><span class="outcome-pill">{{ final_decision.get_outcome_display }}</span>{% for position, total in position_totals %}<span class="score-pill"><strong>{{ position }}</strong> {{ total }}/10</span>{% endfor %}</div>
+      <div class="decision-section"><h3>Final Decision</h3><p class="decision-lead">{{ final_decision.executive_answer }}</p>{% if final_decision.best_supported_position %}<p><strong>Best-supported position:</strong> {{ final_decision.best_supported_position }}</p>{% endif %}{% if judge_evaluation.overall_explanation %}<p>{{ judge_evaluation.overall_explanation }}</p>{% endif %}</div>
+      {% if final_decision.supporting_arguments or final_decision.strongest_objections %}
+      <div class="decision-grid">
+        {% if final_decision.supporting_arguments %}<div class="decision-col"><h4>Key arguments</h4><ul>{% for item in final_decision.supporting_arguments %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if final_decision.strongest_objections %}<div class="decision-col"><h4>Strongest counterarguments</h4><ul>{% for item in final_decision.strongest_objections %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+      </div>
+      {% endif %}
+      {% if final_decision.uncertainty %}<div class="decision-section"><h4>Uncertainty</h4><p>{{ final_decision.uncertainty }}</p></div>{% endif %}
+      {% if final_decision.minority_report %}<div class="decision-section"><h4>Minority report</h4><p>{{ final_decision.minority_report }}</p></div>{% endif %}
+      {% if final_decision.limitations or final_decision.unresolved_questions %}
+      <div class="decision-grid">
+        {% if final_decision.limitations %}<div class="decision-col"><h4>Limitations</h4><ul>{% for item in final_decision.limitations %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if final_decision.unresolved_questions %}<div class="decision-col"><h4>Unresolved questions</h4><ul>{% for item in final_decision.unresolved_questions %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+      </div>
+      {% endif %}
+      <details class="decision-details">
+        <summary>Full rubric scores ({{ judge_scores|length }})</summary>
+        <div class="score-list">{% for score in judge_scores %}<div class="score-item"><div class="score-top"><strong>{{ score.position_label }}</strong><span>{{ score.dimension }}</span><em>{{ score.score }}/10 · weight {{ score.weight }}%</em></div><p>{{ score.explanation }}</p><p class="muted">Refs: {{ score.transcript_refs|join:", " }}</p></div>{% endfor %}</div>
+      </details>
+      {% endif %}
+      <div class="evidence-block">
+        <div class="evidence-head"><h4>Evidence ledger ({{ chat_evidence|length }})</h4><span class="muted">Model-provided items are unverified suggestions.</span></div>
+        {% for evidence in chat_evidence %}
+        <div class="evidence-item">
+          <div class="evidence-top"><strong>{{ evidence.title }}</strong><span class="evidence-status {{ evidence.verification_status }}">{{ evidence.get_verification_status_display }}</span><span class="prov {{ evidence.provenance }}">{{ evidence.get_provenance_display }}</span></div>
+          {% if evidence.excerpt %}<p>{{ evidence.excerpt }}</p>{% endif %}
+          {% if evidence.note %}<p class="muted">{{ evidence.note }}</p>{% endif %}
+          <div class="evidence-links">{% if evidence.source_url %}<a href="{{ evidence.source_url }}" target="_blank" rel="noopener noreferrer">Open source</a>{% endif %}{% if evidence.checked_at %}<span class="muted">Checked {{ evidence.checked_at|date:"Y-m-d H:i" }}</span>{% endif %}</div>
+        </div>
+        {% empty %}<p class="muted">No evidence records yet. Add one below, or re-run the Judge to collect model-provided evidence suggestions.</p>{% endfor %}
+        <details class="decision-details">
+          <summary>+ Add evidence record</summary>
+          <form method="post" action="{% url 'debates:chat_evidence' debate.pk %}" class="evidence-form">{% csrf_token %}
+            <input name="title" maxlength="300" placeholder="Source title" required>
+            <input name="source_url" type="url" maxlength="1000" placeholder="https://source.example (optional)">
+            <textarea name="excerpt" rows="2" maxlength="2000" placeholder="Relevant excerpt or notes"></textarea>
+            <input name="note" maxlength="500" placeholder="Optional note (why this evidence matters)">
+            <div class="evidence-form-row">
+              <select name="verification_status"><option value="unverified">Unverified</option><option value="supports">Supports</option><option value="contradicts">Contradicts</option><option value="insufficient">Insufficient / inconclusive</option></select>
+              <label><input type="checkbox" name="manually_checked"> I manually checked this source</label>
+              <button class="mini-btn" type="submit">Save evidence</button>
+            </div>
+          </form>
+        </details>
+      </div>
+      {% if debate.status == "completed" or debate.status == "partial" %}
+      <form method="post" action="{% url 'debates:chat_rerun_judge' debate.pk %}" class="rerun-form">{% csrf_token %}<button class="mini-btn" type="submit">↻ Re-run Judge with current evidence</button><span class="muted">Uses all chat messages and the current evidence ledger.</span></form>
+      {% endif %}
+    </div>
+    {% elif decision_message %}
+    <div class="decision-card">
+      <div class="decision-head"><span class="decision-badge">FINAL DECISION</span><span class="decision-judge">Independent Judge: {{ decision_message.judge_model.display_name|default:"Judge" }}{% if decision_message.judge_model %} · {{ decision_message.judge_model.model_id }}{% endif %}</span></div>
+      {% if decision_message.status == "completed" %}<div class="decision-body">{{ decision_message.content }}</div>{% else %}<div class="decision-body" style="color:#8e352d">Final decision failed: {{ decision_message.error_message|default:"unknown error" }}</div>{% endif %}
+    </div>
+    {% endif %}
     {% if debate.status == "queued" or debate.status == "running" %}
     <div class="msg-row left typing-row" id="typing-row"><div class="avatar c0">…</div><div class="bubble typing"><span class="dot-bounce"></span><span class="dot-bounce"></span><span class="dot-bounce"></span><span class="typing-text">Waiting for the next model reply…</span></div></div>
     {% endif %}

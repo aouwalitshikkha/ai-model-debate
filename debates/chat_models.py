@@ -23,3 +23,32 @@ class ChatMessage(models.Model):
 
     def __str__(self):
         return f"Chat message {self.sequence} ({self.message_type})"
+
+
+class ChatEvidence(models.Model):
+    STATUS_CHOICES = [
+        ("unverified", "Unverified"),
+        ("supports", "Supports"),
+        ("contradicts", "Contradicts"),
+        ("insufficient", "Insufficient / inconclusive"),
+    ]
+    PROVENANCE_CHOICES = [
+        ("user_supplied", "User supplied"),
+        ("manually_checked", "Manually checked by user"),
+        ("model_provided", "Model provided (unverified)"),
+    ]
+    debate = models.ForeignKey("debates.Debate", on_delete=models.CASCADE, related_name="chat_evidence")
+    title = models.CharField(max_length=300)
+    source_url = models.URLField(max_length=1000, blank=True)
+    excerpt = models.TextField(blank=True)
+    note = models.CharField(max_length=500, blank=True)
+    provenance = models.CharField(max_length=30, choices=PROVENANCE_CHOICES, default="user_supplied")
+    verification_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="unverified")
+    checked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.title

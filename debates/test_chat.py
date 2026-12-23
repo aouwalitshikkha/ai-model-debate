@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -7,8 +8,10 @@ from django.urls import reverse
 from integrations.opencode.exceptions import OpenCodeRequestError
 from opencode.models import AvailableModel
 from .models import Debate, DebateParticipant
-from .chat_models import ChatMessage
+from .chat_models import ChatEvidence, ChatMessage
 from .chat_services import _execute_chat
+from .judge_models import FinalDecision, JudgeEvaluation, JudgeScore
+from .judge_services import DEFAULT_RUBRIC
 
 
 class ChatCreationTests(TestCase):
@@ -76,6 +79,28 @@ class ChatExecutionTests(TestCase):
         self.assertTrue(all(c.kwargs.get("session_id") for c in calls))
         self.assertEqual(set(self.debate.participants.values_list("status", flat=True)), {"completed"})
 
+    def _judge_payload(self, labels=("Model A", "Model B")):
+        return {
+            "overall_explanation": "Both sides made reasonable points.",
+            "scores": [
+                {"position": label, "dimension": dimension, "score": 8, "explanation": "Reasoned from transcript.", "transcript_refs": ["message:1"]}
+                for label in labels for dimension in DEFAULT_RUBRIC
+            ],
+            "outcome": "qualified_consensus",
+            "executive_answer": "Final decision text",
+            "best_supported_position": "Conditional hybrid approach",
+            "supporting_arguments": ["Strong argument one"],
+            "strongest_objections": ["Strong objection one"],
+            "limitations": ["No external verification performed"],
+            "unresolved_questions": ["Which team structure fits best?"],
+            "uncertainty": "Some uncertainty remains.",
+            "minority_report": "Minority note",
+            "evidence": [
+                {"title": "Model source", "url": "https://example.com/source", "excerpt": "Excerpt text", "note": "Why it matters"},
+                {"title": "Unsafe model url", "url": "javascript:alert(1)", "excerpt": "x", "note": "y"},
+            ],
+        }
+
     @patch("debates.chat_services.OpenCodeClient")
     def test_adds_final_decision_from_independent_judge(self, mocked_client):
         judge = AvailableModel.objects.create(model_id="chat-judge", display_name="Chat Judge")
@@ -84,7 +109,7 @@ class ChatExecutionTests(TestCase):
             {"content": "Opening from B", "usage": {}},
             {"content": "Reply from B", "usage": {}},
             {"content": "Reply from A", "usage": {}},
-            {"content": "Final decision text", "usage": {"total_tokens": 50}},
+            {"content": json.dumps(self._judge_payload()), "usage": {"total_tokens": 50}},
         ]
         _execute_chat(self.debate.pk)
         self.debate.refresh_from_db()
@@ -94,6 +119,17 @@ class ChatExecutionTests(TestCase):
         self.assertIsNone(decision.participant)
         self.assertEqual(decision.judge_model, judge)
         self.assertEqual(decision.content, "Final decision text")
+        evaluation = JudgeEvaluation.objects.get(debate=self.debate)
+        self.assertEqual(evaluation.status, "completed")
+        self.assertEqual(evaluation.scores.count(), len(DEFAULT_RUBRIC) * 2)
+        self.assertEqual(evaluation.position_totals, {"Model A": 8.0, "Model B": 8.0})
+        final_decision = FinalDecision.objects.get(evaluation=evaluation)
+        self.assertEqual(final_decision.outcome, "qualified_consensus")
+        self.assertEqual(final_decision.supporting_arguments, ["Strong argument one"])
+        model_evidence = list(ChatEvidence.objects.filter(debate=self.debate, provenance="model_provided"))
+        self.assertEqual(len(model_evidence), 2)
+        self.assertTrue(all(item.verification_status == "unverified" for item in model_evidence))
+        self.assertEqual(model_evidence[1].source_url, "")
         calls = mocked_client.return_value.create_chat_completion.call_args_list
         self.assertEqual(calls[4].args[0], judge.model_id)
         self.assertIn("Opening from A", calls[4].args[1])
@@ -140,6 +176,50 @@ class ChatViewTests(TestCase):
         self.assertContains(response, "FINAL DECISION")
         self.assertContains(response, "Final decision: remote work wins with caveats.")
         self.assertContains(response, "View Judge")
+
+    def test_chat_detail_renders_full_judgement_and_evidence_in_chat(self):
+        self.debate.status = "completed"
+        self.debate.save(update_fields=["status"])
+        judge = AvailableModel.objects.create(model_id="chat-judge-rich", display_name="Rich Judge")
+        evaluation = JudgeEvaluation.objects.create(
+            debate=self.debate, evaluator_model=judge, status="completed", blind=False,
+            rubric=dict(DEFAULT_RUBRIC), position_totals={"View Model": 7.5},
+            overall_explanation="Overall judgement explanation.",
+        )
+        JudgeScore.objects.create(evaluation=evaluation, position_label="View Model", dimension="factual_accuracy", weight=25, score=7.5, explanation="Clear reasoning.", transcript_refs=["message:1"])
+        FinalDecision.objects.create(
+            debate=self.debate, evaluation=evaluation, outcome="qualified_consensus",
+            executive_answer="Executive answer text.", best_supported_position="Position A",
+            supporting_arguments=["Argument for A"], strongest_objections=["Objection from B"],
+            limitations=["No external verification"], unresolved_questions=["Open question"],
+            uncertainty="Some uncertainty", minority_report="Minority view",
+        )
+        ChatEvidence.objects.create(debate=self.debate, title="Model suggested source", source_url="https://example.com", excerpt="Evidence excerpt", provenance="model_provided", verification_status="unverified")
+        ChatEvidence.objects.create(debate=self.debate, title="User checked source", source_url="https://example.org", excerpt="Checked excerpt", provenance="manually_checked", verification_status="supports")
+        response = self.client.get(reverse("debates:chat_detail", args=[self.debate.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "FINAL JUDGEMENT")
+        self.assertContains(response, "Executive answer text.")
+        self.assertContains(response, "Key arguments")
+        self.assertContains(response, "Argument for A")
+        self.assertContains(response, "Full rubric scores")
+        self.assertContains(response, "Model suggested source")
+        self.assertContains(response, "Model provided (unverified)")
+        self.assertContains(response, "User checked source")
+        self.assertContains(response, "Add evidence record")
+        self.assertContains(response, "Re-run Judge with current evidence")
+
+    def test_add_chat_evidence_requires_manual_check_for_verified_status(self):
+        url = reverse("debates:chat_evidence", args=[self.debate.pk])
+        bad = self.client.post(url, {"title": "Unsafe", "source_url": "javascript:alert(1)", "verification_status": "supports", "manually_checked": "on"})
+        self.assertRedirects(bad, reverse("debates:chat_detail", args=[self.debate.pk]))
+        self.assertFalse(ChatEvidence.objects.filter(debate=self.debate).exists())
+        self.client.post(url, {"title": "Checked source", "source_url": "https://example.com", "excerpt": "Excerpt", "verification_status": "supports"})
+        self.assertFalse(ChatEvidence.objects.filter(debate=self.debate, title="Checked source").exists())
+        self.client.post(url, {"title": "Checked source", "source_url": "https://example.com", "excerpt": "Excerpt", "verification_status": "supports", "manually_checked": "on"})
+        evidence = ChatEvidence.objects.get(debate=self.debate, title="Checked source")
+        self.assertEqual(evidence.provenance, "manually_checked")
+        self.assertEqual(evidence.verification_status, "supports")
 
     def test_chat_progress_endpoint(self):
         response = self.client.get(reverse("debates:chat_progress", args=[self.debate.pk]))
