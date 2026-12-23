@@ -20,6 +20,8 @@ def create_debate(request):
             messages.error(request, "Enter a question between 1 and 10,000 characters.")
         elif not 2 <= len(selected) <= MAX_PARTICIPANTS:
             messages.error(request, f"Select between 2 and {MAX_PARTICIPANTS} different models.")
+        elif not all(value.isascii() and value.isdigit() for value in selected):
+            messages.error(request, "One or more selected models are no longer available. Refresh the model catalogue.")
         elif not 1 <= concurrency <= MAX_CONCURRENCY:
             messages.error(request, f"Concurrency must be between 1 and {MAX_CONCURRENCY}.")
         else:

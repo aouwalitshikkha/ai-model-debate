@@ -13,6 +13,15 @@ class DebateCreationTests(TestCase):
         response = self.client.post(reverse("debates:create"), {"question":"Compare", "models":[self.models[0].pk]})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Debate.objects.count(), 0)
+    def test_malformed_model_ids_are_rejected_without_server_error(self):
+        response = self.client.post(
+            reverse("debates:create"),
+            {"question": "Compare", "models": ["not-a-number", "also-bad"], "max_concurrency": "2"},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "One or more selected models are no longer available.")
+        self.assertEqual(Debate.objects.count(), 0)
     @patch("debates.views.start_debate", return_value=True)
     def test_creates_three_participants_with_configurable_concurrency(self, mocked_start):
         response = self.client.post(reverse("debates:create"), {"question":"Compare models", "models":[m.pk for m in self.models], "max_concurrency":"2"})
