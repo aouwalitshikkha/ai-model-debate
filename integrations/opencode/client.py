@@ -19,7 +19,10 @@ class OpenCodeClient:
     def __init__(self, api_key=None, base_url=None, timeout=None):
         self.api_key = (api_key if api_key is not None else os.getenv("OPENCODE_API_KEY", "")).strip()
         self.base_url = (base_url or os.getenv("OPENCODE_BASE_URL", DEFAULT_BASE_URL)).rstrip("/")
-        self.timeout = float(timeout or os.getenv("OPENCODE_TIMEOUT_SECONDS", "45"))
+        try:
+            self.timeout = float(timeout or os.getenv("OPENCODE_TIMEOUT_SECONDS", "45"))
+        except (TypeError, ValueError) as exc:
+            raise OpenCodeConfigurationError("OpenCode timeout must be a number between 5 and 180 seconds.") from exc
         if not self.api_key:
             raise OpenCodeConfigurationError("OpenCode API key is not configured. Add OPENCODE_API_KEY to your local .env file.")
         if not self.base_url.startswith("https://"):
@@ -51,7 +54,10 @@ class OpenCodeClient:
                         time.sleep(0.5 * (attempt + 1))
                         continue
                 self._raise_for_response(response)
-                payload = response.json()
+                try:
+                    payload = response.json()
+                except (ValueError, TypeError) as exc:
+                    raise OpenCodeResponseError("OpenCode model catalogue response was not valid JSON.") from exc
                 models = payload.get("data") if isinstance(payload, dict) else None
                 if models is None and isinstance(payload, dict):
                     models = payload.get("models")
@@ -89,9 +95,11 @@ class OpenCodeClient:
         self._raise_for_response(response)
         try:
             data = response.json()
+            if not isinstance(data, dict):
+                raise ValueError("Response body is not an object")
             choices = data.get("choices") or []
-            message = choices[0].get("message", {}) if choices else {}
-            content = message.get("content", "")
+            message = choices[0].get("message", {}) if choices and isinstance(choices[0], dict) else {}
+            content = message.get("content", "") if isinstance(message, dict) else ""
             if isinstance(content, list):
                 content = "\n".join(part.get("text", "") for part in content if isinstance(part, dict))
             if not isinstance(content, str) or not content.strip():
