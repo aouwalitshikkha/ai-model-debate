@@ -6,6 +6,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from django.db import close_old_connections
+from django.db.models import Q
 from django.utils import timezone
 from integrations.opencode.client import OpenCodeClient
 from integrations.opencode.exceptions import OpenCodeError
@@ -198,28 +199,33 @@ def _persist_stage_output(turn, stage, run):
         for item in items[:20]:
             if not isinstance(item, dict):
                 continue
-            try:
-                critique = DebateCritique.objects.get(pk=item.get("critique_id"), target_claim__response__participant=turn.participant) if item.get("critique_id") else None
-                if critique is None and item.get("critique_id"):
-                    critique = DebateCritique.objects.get(pk=item.get("critique_id"), target_argument__response__participant=turn.participant)
-                if critique is None:
-                    continue
-                classification = item.get("classification")
-                if classification not in VALID_REBUTTALS:
-                    continue
-                rebuttal = DebateRebuttal.objects.create(
-                    source_turn=turn, critique=critique, participant=turn.participant,
-                    classification=classification, explanation=str(item.get("explanation", ""))[:5000],
-                    revised_position=str(item.get("revised_position", ""))[:5000],
-                )
-                if rebuttal.revised_position:
-                    version = turn.participant.position_revisions.count() + 1
-                    DebateRevision.objects.create(
-                        participant=turn.participant, rebuttal=rebuttal,
-                        version=version, position=rebuttal.revised_position,
-                    )
-            except DebateCritique.DoesNotExist:
+            critique_id = item.get("critique_id")
+            if isinstance(critique_id, bool) or not isinstance(critique_id, (int, str)) or not str(critique_id).isdigit():
                 continue
+            critique = (
+                DebateCritique.objects.filter(pk=int(critique_id), source_turn__round__run=run)
+                .filter(
+                    Q(target_claim__response__participant=turn.participant)
+                    | Q(target_argument__response__participant=turn.participant)
+                )
+                .first()
+            )
+            if critique is None:
+                continue
+            classification = item.get("classification")
+            if classification not in VALID_REBUTTALS:
+                continue
+            rebuttal = DebateRebuttal.objects.create(
+                source_turn=turn, critique=critique, participant=turn.participant,
+                classification=classification, explanation=str(item.get("explanation", ""))[:5000],
+                revised_position=str(item.get("revised_position", ""))[:5000],
+            )
+            if rebuttal.revised_position:
+                version = turn.participant.position_revisions.count() + 1
+                DebateRevision.objects.create(
+                    participant=turn.participant, rebuttal=rebuttal,
+                    version=version, position=rebuttal.revised_position,
+                )
 
 
 def _prompt_for(turn, stage, context, run):
