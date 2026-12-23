@@ -1,10 +1,11 @@
+from concurrent.futures import Future
 from unittest.mock import patch
 from django.test import TestCase
 from django.urls import reverse
 from opencode.models import AvailableModel
 from integrations.opencode.exceptions import OpenCodeRequestError
 from .models import Debate, DebateParticipant, ModelResponse
-from .services import _run_participant
+from .services import _execute_debate, _run_participant
 
 class DebateCreationTests(TestCase):
     def setUp(self):
@@ -75,3 +76,29 @@ class ParticipantExecutionTests(TestCase):
         participant.refresh_from_db()
         self.assertEqual(participant.status, "cancelled")
         mocked_client.assert_not_called()
+    @patch("debates.services.OpenCodeClient")
+    @patch("debates.services.ThreadPoolExecutor")
+    def test_executor_uses_configured_concurrency_limit(self, mocked_executor_cls, mocked_client):
+        models = [AvailableModel.objects.create(model_id=f"m-{i}", display_name=f"M{i}") for i in range(3)]
+        debate = Debate.objects.create(question="Q", status="queued", max_concurrency=2)
+        for model in models:
+            DebateParticipant.objects.create(debate=debate, model=model)
+        mocked_client.return_value.create_chat_completion.return_value = {"content": "ok", "usage": {}}
+        created = {}
+        class FakePool:
+            def __init__(self, max_workers, thread_name_prefix=None):
+                created["max_workers"] = max_workers
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def submit(self, fn, *args, **kwargs):
+                future = Future()
+                future.set_result(fn(*args, **kwargs))
+                return future
+        mocked_executor_cls.side_effect = FakePool
+        _execute_debate(debate.pk)
+        self.assertEqual(created["max_workers"], 2)
+        debate.refresh_from_db()
+        self.assertEqual(debate.status, "completed")
+        self.assertEqual(debate.participants.filter(status="completed").count(), 3)
